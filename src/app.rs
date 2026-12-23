@@ -52,6 +52,7 @@ pub mod report;
 pub mod run;
 pub mod search;
 pub mod live;
+pub mod statesview;
 pub mod why;
 pub mod simulate;
 pub mod sources;
@@ -337,6 +338,7 @@ pub struct App {
     pub wave: Option<waveview::WaveView>,
     /// the waveform as it was closed (`q`): `:wave` brings it back
     pub wave_kept: Option<waveview::WaveView>,
+    pub states_view: Option<statesview::StatesView>,
     pub simulation: Option<simulate::Simulation>,
     /// the values next to the code
     pub live: live::Live,
@@ -521,6 +523,7 @@ impl App {
             addons: Default::default(),
             wave: None,
             wave_kept: None,
+            states_view: None,
             simulation: None,
             live: Default::default(),
             wave_mhz: None,

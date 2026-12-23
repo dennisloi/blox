@@ -15,6 +15,7 @@ mod output;
 mod popups;
 mod row;
 mod sources;
+mod states;
 pub(crate) mod theme;
 mod wave;
 
@@ -147,6 +148,7 @@ pub fn draw(f: &mut Frame, app: &mut App) {
         Some(ViewId::Git) => git::draw_git(f, app, v[1]),
         Some(ViewId::Board) => board::draw_board(f, app, v[1]),
         Some(ViewId::Diagram) => diagram::draw_diagram(f, app, v[1]),
+        Some(ViewId::States) => states::draw_states(f, app, v[1]),
         Some(ViewId::Wave) => wave::draw_wave(f, app, v[1]),
         Some(ViewId::Doc) => doc::draw_doc(f, app, v[1]),
         Some(ViewId::Addon(a)) => crate::addon::draw_view(f, app, a, v[1]),

@@ -29,6 +29,7 @@
 - [Projects](projects/projects.md)
 - [Problems, analysis and go to](projects/analysis.md)
 - [Block diagram](projects/diagram.md)
+- [State machines](projects/states.md)
 - [Building and testing](projects/building.md)
 - [The log](projects/log.md)
 - [The waveform](projects/waveform.md)

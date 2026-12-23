@@ -102,6 +102,7 @@ Everything here is also in blox: `␣?` (`:keys`) lists it, searchable, and Ente
 | `␣gb` | statements (begin) |
 | `␣gc` | clocks: what they run, and the signals between them |
 | `␣gm` | state machine: its transitions and their conditions |
+| `␣gM` | the state machine as a drawing (with the waveform: where it is) |
 | `␣gn` | next process |
 | `␣gS` | section… |
 
@@ -373,7 +374,7 @@ Everything here is also in blox: `␣?` (`:keys`) lists it, searchable, and Ente
 | `:problems` | project problems, diagnostics of every file, build messages |
 | `:hier` | instance hierarchy |
 | `:clocks` | the clocks here, what each runs, and the signals that go from one to another |
-| `:states` | the state machine of the process here (or all of the file's): its transitions, and when |
+| `:states [drawing]` | the state machine of the process here (or all of the file's): its transitions, and when · as a drawing |
 | `:inst [entity]` | instantiate a project entity |
 | `:build [program]` | the project's build command · then program |
 | `:test` | the project's test command |

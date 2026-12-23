@@ -23,7 +23,7 @@ each; `src/app/` what the keys and commands do; `src/ui/` how it is drawn;
 | `analysis.rs` | Background thread with an in-memory `vhdl_lang::Project`. It analyses the compiled text and answers completion requests. Requests are coalesced, so the UI never waits. |
 | `project.rs`, `workspace.rs` | The project model (`.blox/project.toml`, `vhdl_ls.toml`) and what the IDE knows beyond the buffers. |
 | `design/` | The design index: entities, ports, signals, instances, generates. `tree.rs` reads a file from `vhdl_lang`'s syntax tree, `scan.rs` one with a syntax error from its tokens; `eval.rs` works out constant expressions, `width.rs` how many bits an expression has; `index.rs` puts the files together and follows a path (`u_a/gen[1].u_b/cnt`) with each instance's generics. |
-| `diagram/` | The block diagram, from the index. |
+| `diagram/` | The block diagram, from the index; `states.rs` in it draws a state machine. |
 | `widths.rs` | The widths that do not fit in the open file and the choices a `case` misses, as diagnostics, and the width shown at the end of the row. |
 | `drivers.rs` | Signals with two drivers or none, latches, as diagnostics. |
 | `clocks.rs` | The clocks of an architecture and the signals between them. |
@@ -61,7 +61,7 @@ each; `src/app/` what the keys and commands do; `src/ui/` how it is drawn;
 | `testbench.rs`, `simulate.rs` | A testbench of an entity; running it and opening its waveform. |
 | `program.rs` | Programming a card, and the question before it. |
 | `recover.rs` | Copies of unsaved work, and the offer after a crash. |
-| `gitview.rs`, `boardview.rs`, `waveview.rs`, `diagramview.rs`, `docview.rs`, `sources.rs` | One view each; `ui/` has a file for its drawing. |
+| `gitview.rs`, `boardview.rs`, `waveview.rs`, `diagramview.rs`, `statesview.rs`, `docview.rs`, `sources.rs` | One view each; `ui/` has a file for its drawing. |
 
 A new view is a variant of `ViewId` in `views.rs` and an arm in each of its
 matches; its lists use `list_key`, its typed lines a `LineEdit`, and its

@@ -18,6 +18,7 @@ pub enum ViewId {
     Git,
     Board,
     Diagram,
+    States,
     Wave,
     Doc,
     Addon(crate::addon::View),
@@ -25,7 +26,7 @@ pub enum ViewId {
 
 impl ViewId {
     pub fn all() -> impl Iterator<Item = ViewId> {
-        [ViewId::Sources, ViewId::Git, ViewId::Board, ViewId::Diagram, ViewId::Wave, ViewId::Doc].into_iter().chain(crate::addon::VIEWS.iter().map(|v| ViewId::Addon(*v)))
+        [ViewId::Sources, ViewId::Git, ViewId::Board, ViewId::Diagram, ViewId::States, ViewId::Wave, ViewId::Doc].into_iter().chain(crate::addon::VIEWS.iter().map(|v| ViewId::Addon(*v)))
     }
 }
 
@@ -47,6 +48,7 @@ impl App {
                 ViewId::Git => self.git.is_some(),
                 ViewId::Board => self.board_view.is_some(),
                 ViewId::Diagram => self.diagram.is_some(),
+                ViewId::States => self.states_view.is_some(),
                 ViewId::Wave => self.wave.is_some(),
                 ViewId::Doc => self.doc_view.is_some(),
                 ViewId::Addon(a) => crate::addon::view_open(self, a),
@@ -89,6 +91,7 @@ impl App {
             ViewId::Git => self.git = None,
             ViewId::Board => self.board_view = None,
             ViewId::Diagram => self.diagram = None,
+            ViewId::States => self.states_view = None,
             ViewId::Wave => {
                 if let Some(w) = self.wave.take() {
                     self.wave_kept = Some(w);
@@ -120,7 +123,7 @@ impl App {
             // a question (y / n) has nothing to type into
             ViewId::Git => self.git.as_mut()?.input.as_mut().filter(|i| !matches!(i.0, super::gitview::Input::Confirm(_))).map(|i| &mut i.1),
             ViewId::Board => self.board_view.as_mut()?.input.as_mut().map(|i| &mut i.text),
-            ViewId::Diagram => None,
+            ViewId::Diagram | ViewId::States => None,
             ViewId::Wave => {
                 let w = self.wave.as_mut()?;
                 w.sinput.as_mut().or(w.addon.line())
@@ -136,7 +139,7 @@ impl App {
             ViewId::Sources => self.sources.as_ref().is_some_and(|v| v.filtering),
             ViewId::Git => self.git.as_ref().is_some_and(|v| v.input.is_some()),
             ViewId::Board => self.board_view.as_ref().is_some_and(|v| v.input.is_some()),
-            ViewId::Diagram => false,
+            ViewId::Diagram | ViewId::States => false,
             ViewId::Wave => self.wave.as_ref().is_some_and(|w| w.sinput.is_some() || w.addon.typing()),
             ViewId::Doc => self.doc_view.as_ref().is_some_and(|v| v.typing.is_some()),
             ViewId::Addon(a) => crate::addon::view_typing(self, a),
@@ -160,6 +163,7 @@ impl App {
             ViewId::Git => "git",
             ViewId::Board => "board",
             ViewId::Diagram => "diagram",
+            ViewId::States => "states",
             ViewId::Wave => self.wave.as_ref().and_then(|w| w.addon.hints()).unwrap_or("waveform"),
             ViewId::Doc => "docs",
             ViewId::Addon(a) => a.hints(),
@@ -173,6 +177,7 @@ impl App {
             ViewId::Git => "projects/git.md",
             ViewId::Board => "board/setup.md",
             ViewId::Diagram => "projects/diagram.md",
+            ViewId::States => "projects/states.md",
             ViewId::Wave => "projects/waveform.md",
             ViewId::Doc => "getting-started/basics.md",
             ViewId::Addon(a) => crate::addon::view_page(self, a),
@@ -207,6 +212,7 @@ impl App {
             ViewId::Git => self.git_key(k),
             ViewId::Board => self.board_view_key(k),
             ViewId::Diagram => self.diagram_key(k),
+            ViewId::States => self.states_key(k),
             ViewId::Wave => self.wave_key(k),
             ViewId::Doc => self.doc_key(k),
             ViewId::Addon(a) => crate::addon::view_key(self, a, k),

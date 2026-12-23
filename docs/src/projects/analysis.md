@@ -37,7 +37,7 @@
   at the start of the process. A clock as a condition, `if (clk_i) then`, is
   a latch too: `␣ca` makes `rising_edge(clk_i)` of it. Files without ports
   (testbenches) are left out.
-* **State machines**: `␣gm` (`:states`) lists what leads from which state
+* **State machines** ([drawn](states.md) with `␣gM`): `␣gm` (`:states`) lists what leads from which state
   to which, and under which conditions: `IDLE → RUN   go_i = '1' and n_i >
   3`; the machine of the process the cursor is in, else all of the file's.
   Typing narrows (`idle go`), Enter goes to the assignment. One with a next-state signal in a process of its own is one

@@ -243,7 +243,10 @@ impl App {
             "test" | "tests" => self.run_named("test"),
             "clean" => self.run_named("clean"),
             "clocks" | "cdc" => self.show_clocks(),
-            "states" | "fsm" => self.show_states(),
+            "states" | "fsm" => match arg {
+                Some("drawing" | "draw") => self.open_states(),
+                _ => self.show_states(),
+            },
             "testbench" | "tb" => self.testbench(),
             "simulate" | "sim" => self.simulate(arg),
             "values" => self.values_command(arg),

@@ -16,6 +16,7 @@
 mod boxes;
 mod layout;
 pub(crate) mod nets;
+pub mod states;
 
 use crate::design::Index;
 use std::collections::{HashMap, HashSet};

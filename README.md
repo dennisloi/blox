@@ -61,6 +61,7 @@ them.
 | **Build** | the project's own build and test commands in the background, their messages linked to the source; testbenches written for an entity |
 | **Simulation** | one key finds the testbench of an entity, compiles what it needs with GHDL or NVC, runs it and opens the waveform; VUnit too |
 | **Values in the code** | next to each row what it is at the waveform's cursor: which branch is taken, which state, what the next edge brings |
+| **State machines** | drawn, and with a waveform: where it is, how often it was in each state, the transitions that never came |
 | **Why?** | from a value to the assignment that gave it, with the conditions that held, and back step by step through the files |
 | **Waveform** | VCD, GHW and FST in the terminal: buses, records, states by name, markers that measure |
 | **Board** | programming over JTAG with openFPGALoader, a board's own tool |
@@ -104,7 +105,7 @@ mdbook build docs                  # docs/book/index.html
 |---|---|
 | [Getting started](docs/src/getting-started/install.md) | install, the screen, the leader key |
 | [Editing](docs/src/editing/typing.md) | how typing becomes blocks, vim keys, helpers, constraint files |
-| [Projects](docs/src/projects/projects.md) | what blox reads, analysis, diagram, building, the log, waveforms, git |
+| [Projects](docs/src/projects/projects.md) | what blox reads, analysis, diagram, state machines, building, the log, waveforms, git |
 | [The board](docs/src/board/overview.md) | board setup, programming, board addons |
 | [Reference](docs/src/reference/keys.md) | every key and command, the command line, files, environment, internals, addons of blox |
 

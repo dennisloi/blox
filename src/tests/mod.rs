@@ -28,6 +28,7 @@ mod mouse;
 mod operators;
 mod project;
 mod resets;
+mod drawing;
 mod safety;
 mod screen;
 mod signatures;

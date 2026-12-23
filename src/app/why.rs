@@ -82,12 +82,19 @@ impl App {
                     return;
                 }
                 let Some((_, signal)) = self.traced_here().into_iter().next() else { return self.error("no signal of the waveform here") };
-                let (s, w) = (self.live.seen.as_ref().expect("checked"), self.traces().expect("checked"));
-                Ask { path: s.scope.path.clone(), root: s.root.clone(), below: s.below.clone(), signal, k: w.cursor }
+                let Some(ask) = self.ask_here(signal) else { return };
+                ask
             }
         };
         self.live.asked.clear();
         self.why_of(ask, true);
+    }
+
+    /// Of a signal of the unit in the editor, at the waveform's cursor.
+    pub(super) fn ask_here(&mut self, signal: usize) -> Option<Ask> {
+        self.live.asked.clear();
+        let (s, w) = (self.live.seen.as_ref()?, self.traces()?);
+        Some(Ask { path: s.scope.path.clone(), root: s.root.clone(), below: s.below.clone(), signal, k: w.cursor })
     }
 
     pub(crate) fn why_of(&mut self, ask: Ask, remember: bool) {
