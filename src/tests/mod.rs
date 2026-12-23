@@ -27,6 +27,7 @@ mod live;
 mod mouse;
 mod operators;
 mod project;
+mod refactor;
 mod resets;
 mod drawing;
 mod safety;

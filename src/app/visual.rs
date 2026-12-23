@@ -198,6 +198,8 @@ impl App {
         }
         match k.code {
             KeyCode::Char('g') => self.op = "g".into(),
+            // a command for the selection
+            KeyCode::Char(':') => self.prompt_command(""),
             // the selected blocks, one place down / up
             KeyCode::Char('J') => self.move_selection(1),
             KeyCode::Char('K') => self.move_selection(-1),

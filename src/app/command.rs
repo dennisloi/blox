@@ -12,8 +12,12 @@ impl App {
             LineKey::Esc => {
                 self.report_snap = None;
                 self.leave_command();
+                self.visual_anchor = None;
             }
-            LineKey::Empty => self.leave_command(),
+            LineKey::Empty => {
+                self.leave_command();
+                self.visual_anchor = None;
+            }
             LineKey::Enter => {
                 let t = self.cmdline.take().trim().to_string();
                 self.leave_command();
@@ -21,6 +25,10 @@ impl App {
                     self.cmd_history.push(t.clone());
                 }
                 self.execute(&t);
+                // (`:` on a selection: it was for this one)
+                if matches!(self.mode, Mode::Normal | Mode::Insert) {
+                    self.visual_anchor = None;
+                }
             }
             LineKey::Changed | LineKey::Moved => {}
             // the commands run before, the newest first
@@ -250,6 +258,8 @@ impl App {
             "testbench" | "tb" => self.testbench(),
             "simulate" | "sim" => self.simulate(arg),
             "values" => self.values_command(arg),
+            "extract" => self.extract(arg),
+            "inline" => self.inline(),
             "why" => if arg == Some("back") { self.why_back() } else { self.why() },
             "program" => self.program(arg),
             "wave" | "vcd" => self.wave_command(arg),

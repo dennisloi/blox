@@ -62,6 +62,7 @@ them.
 | **Simulation** | one key finds the testbench of an entity, compiles what it needs with GHDL or NVC, runs it and opens the waveform; VUnit too |
 | **Values in the code** | next to each row what it is at the waveform's cursor: which branch is taken, which state, what the next edge brings |
 | **Clock crossings** | listed, and made safe with `␣ca`: two registers, pulses, a handshake, a gray code |
+| **Refactoring** | statements to a module of their own with its ports and generics, an instance's module back in its place, renaming |
 | **State machines** | drawn, and with a waveform: where it is, how often it was in each state, the transitions that never came |
 | **Why?** | from a value to the assignment that gave it, with the conditions that held, and back step by step through the files |
 | **Waveform** | VCD, GHW and FST in the terminal: buses, records, states by name, markers that measure |

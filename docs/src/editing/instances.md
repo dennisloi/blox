@@ -59,3 +59,36 @@
 * **Constant values:** with the cursor on the name of a constant (or a
   generic) of the file, the row shows `ⓘ NAME : type := value` and its
   comment.
+
+## A module out of statements, and back
+
+`␣cx` (`:extract <name>`) makes a module of the selected statements of an
+architecture (`V`), or of the one the cursor is in: processes, assignments,
+instances, generates.
+
+* What they read becomes an input, what they drive and something else reads
+  an output, with `_i` and `_o` where the entity here has its ports so. A
+  constant that is used here too becomes a generic, as does the index of the
+  generate they are in.
+* What only they use goes along: signals, constants, types, functions, their
+  attributes. A type or function that is used here too is there twice.
+* The instance is put in their place, all of it connected; the new file,
+  `<name>.vhd`, is next to this one with the same `library` and `use` lines,
+  in a buffer of its own (`gi` on the instance goes there).
+
+It says so, and does nothing, when it cannot be done: a signal driven on
+both sides, or a port that would be of a type declared in the architecture
+(select what uses it too, or put the type in a package).
+
+`␣ci` (`:inline`) is the other way: the declarations and statements of the
+module in the place of the instance the cursor is in.
+
+* A port becomes what it is connected to. Part of a signal, `bus_s(7 downto
+  4)`, gets another name (an `alias`: it goes both ways, and takes no time),
+  an expression a signal of its own. A generic becomes a constant.
+* A name that is in use here already gets that of the instance in front:
+  `cnt_s` of `u_lane` is `lane_cnt_s`.
+* The module's file stays as it is; the message says how many instances of
+  it are left.
+
+`u` undoes either in one step (the new file of `:extract` stays).

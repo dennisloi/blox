@@ -47,6 +47,7 @@ pub mod portdoc;
 pub mod portgroup;
 pub mod program;
 pub mod recover;
+mod refactor;
 pub mod rename;
 pub mod replace;
 pub mod report;

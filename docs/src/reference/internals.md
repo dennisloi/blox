@@ -37,6 +37,7 @@ each; `src/app/` what the keys and commands do; `src/ui/` how it is drawn;
 | `wave.rs`, `wave/` | Waveforms: for each signal only its changes; the readers of VCD and GHW. |
 | `values.rs` | What the values of a signal stand for, by its declaration. |
 | `live.rs`, `live/` | The code at a moment of a waveform: an evaluator of expressions with its values, and what each row says then. |
+| `extract.rs`, `inline.rs` | Statements as a module of their own, and an instance's module in its place. |
 | `why.rs` | The assignment that gave a signal its value, and what that read. |
 | `order.rs`, `sim.rs` | The files a unit needs in their order, and the commands that simulate it. |
 | `addon.rs`, `addons.rs` | The hooks of a vendor's [addon of blox](extending.md); those of the small ones next to it. |

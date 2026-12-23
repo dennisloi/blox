@@ -122,6 +122,8 @@ Everything here is also in blox: `␣?` (`:keys`) lists it, searchable, and Ente
 |---|---|
 | `␣cc` | comment the row out / back in (V: the selection) |
 | `␣ca` | code actions: type conversions, operands swapped, conditions negated |
+| `␣cx` | extract: the statements selected (V) or here as a module of their own |
+| `␣ci` | inline: the module of the instance here in its place |
 | `␣ce` | edit a long list value one element per line |
 | `␣cg` | group map lines, declarations or assignments under a title comment (V: the selection) |
 | `␣cl` | LPF: LOCATE rows for unplaced ports |
@@ -380,6 +382,8 @@ Everything here is also in blox: `␣?` (`:keys`) lists it, searchable, and Ente
 | `:test` | the project's test command |
 | `:testbench` | a testbench of the entity here, in sim/ (made, or opened if there is one) |
 | `:values [on\|off\|next\|previous\|show\|instance]` | the values of the waveform next to the code · the signal's next / previous change · it in the waveform · which instance |
+| `:extract [name]` | the statements selected (or here) as a module of their own, with its ports, and an instance of it |
+| `:inline` | the module of the instance here in its place |
 | `:why` | the assignment that gave the signal here its value at the waveform's cursor, and what that comes from |
 | `:simulate [testbench] [time]` | GHDL or NVC runs the testbench of the entity here (until `10 us` at the latest), then its waveform |
 | `:program [flash\|detect]` | openFPGALoader through the JTAG interface in use |

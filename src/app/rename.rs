@@ -114,7 +114,7 @@ fn rename_scope(doc: &mut Doc, scope: &[Path], skip: u64, from: &str, to: &str) 
     n
 }
 
-fn rename_in(list: &mut [Node], skip: u64, from: &str, to: &str) -> usize {
+pub(crate) fn rename_in(list: &mut [Node], skip: u64, from: &str, to: &str) -> usize {
     let mut n = 0;
     for node in list {
         // its own declaration, a block with another one of that name
