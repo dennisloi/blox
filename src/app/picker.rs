@@ -47,6 +47,8 @@ pub enum PickAct {
     Prompt(String),
     /// Run the leader binding with these keys.
     Leader(String),
+    /// The block at a path of a file.
+    Block(std::path::PathBuf, crate::doc::Path),
     /// Why a signal is what it is at a sample (`:why`).
     Why(super::why::Ask),
 }
@@ -248,6 +250,7 @@ impl App {
             PickAct::Cmd(c) => self.execute(&c),
             PickAct::Prompt(c) => self.prompt_command(&c),
             PickAct::Leader(keys) => self.run_leader(&keys),
+            PickAct::Block(f, p) => self.go_to_block(&f, &p),
             PickAct::Why(a) => self.why_of(a, true),
         }
     }

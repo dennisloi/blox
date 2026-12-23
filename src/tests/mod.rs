@@ -11,6 +11,7 @@ use std::time::Duration;
 
 mod board;
 mod chains;
+mod changes;
 mod clocks;
 mod consistency;
 mod constraints;

@@ -185,6 +185,7 @@ Everything here is also in blox: `␣?` (`:keys`) lists it, searchable, and Ente
 | keys | does |
 |---|---|
 | `␣Gg` | git: status, stage, commit… |
+| `␣Gc` | changes since the last commit, in blocks: a port added, a state removed… |
 | `␣Gm` | git: the submodules (branch, version, update) |
 | `␣Gl` | git: log |
 | `␣Gb` | git: branches |
@@ -383,6 +384,7 @@ Everything here is also in blox: `␣?` (`:keys`) lists it, searchable, and Ente
 | `:states [drawing]` | the state machine of the process here (or all of the file's): its transitions, and when · as a drawing |
 | `:inst [entity]` | instantiate a project entity |
 | `:build [program]` | the project's build command · then program |
+| `:changes [rev]` | what changed in the design since a commit (the last one), in blocks: a port added, a state removed, a signal renamed |
 | `:timing [marks]` | the last build's timing: what each clock reaches, the paths that are too long, and what nothing checks · show / hide the slow paths on the rows |
 | `:usage` | the last build's area: LUTs, registers and memories of each instance |
 | `:builds` | the builds so far, and what each changed; Enter: compare the last one with it |

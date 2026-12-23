@@ -11,6 +11,7 @@ blox ~/fw/blinky          # a project folder
 |---|---|
 | `-V`, `--version` | the version, git commit and build time, and the addons it was built with |
 | `-h`, `--help` | the usage |
+| `--changes [rev \| rev..rev] [folder]` | what changed in the design since a commit (the last one), or between two, [in blocks](../projects/git.md#what-changed-in-blocks) |
 | `--project [folder]` | what blox reads from the project, and its problems |
 | `--check <files or folders>` | the import / save round trip: nothing lost, stable, no new syntax errors |
 | `--regen <file.vhd>` | what saving the file would write |

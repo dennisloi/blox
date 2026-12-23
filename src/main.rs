@@ -12,6 +12,7 @@ mod analysis;
 mod app;
 mod board;
 mod boardcfg;
+mod changes;
 mod check;
 mod clipboard;
 mod clocks;
@@ -89,6 +90,7 @@ fn main() -> io::Result<()> {
             "usage: blox [file.vhd | file.lpf | file.ldc | project folder]\n\
              \x20      blox --check <files or directories>   import / save round trip (VHDL, LPF, LDC)\n\
              \x20      blox --lint <files or project folders> widths, drivers, latches...; constraints against the project\n\
+             \x20      blox --changes [rev | rev..rev] [folder] what changed in the design since then, in blocks\n\
              \x20      blox --project [folder]                what blox reads from the project, and its problems\n\
              \x20      blox --regen <file.vhd>                what saving the file would write\n\
              \x20      blox --testbench <file.vhd>            a testbench of each entity in the file\n\
@@ -139,6 +141,9 @@ fn main() -> io::Result<()> {
     if arg.as_deref() == Some("--lint") {
         let rest: Vec<String> = std::env::args().skip(2).collect();
         std::process::exit(lint::run(&rest));
+    }
+    if arg.as_deref() == Some("--changes") {
+        std::process::exit(app::changes::run(&rest));
     }
     if arg.as_deref() == Some("--check") {
         let rest: Vec<String> = std::env::args().skip(2).collect();

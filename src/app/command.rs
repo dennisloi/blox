@@ -260,6 +260,7 @@ impl App {
             "values" => self.values_command(arg),
             "extract" => self.extract(arg),
             "inline" => self.inline(),
+            "changes" => self.show_changes(arg),
             "timing" => match arg {
                 Some("marks") => self.toggle_slack(),
                 _ => self.show_timing(),

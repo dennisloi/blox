@@ -154,7 +154,7 @@ impl GitView {
                     }
                     s
                 }
-                Some((c, a)) => git::diff(&repo, c, a == Area::Staged),
+                Some((c, a)) => super::changes::of_file(&repo, c, a == Area::Staged).unwrap_or_default() + &git::diff(&repo, c, a == Area::Staged),
                 None => "nothing to commit: the work tree is clean".into(),
             },
             Tab::Submodules => match self.sub() {
@@ -174,7 +174,12 @@ impl GitView {
                 None => "no submodules (.gitmodules)".into(),
             },
             Tab::Log => match self.log.get(self.sel()) {
-                Some(c) => git::show(&repo, &c.hash),
+                // what changed in the design goes between the message and the diff
+                Some(c) => {
+                    let all = git::show(&repo, &c.hash);
+                    let at = all.find("\n---\n").map_or(all.len(), |i| i + 1);
+                    format!("{}{}{}", &all[..at], super::changes::of_commit(&repo, &c.hash).unwrap_or_default(), &all[at..])
+                }
                 None => "no commits yet".into(),
             },
             Tab::Branches => match self.branches.get(self.sel()) {

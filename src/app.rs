@@ -13,6 +13,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 pub mod boardview;
+pub mod changes;
 pub mod bufwin;
 mod chains;
 mod command;

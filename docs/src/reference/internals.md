@@ -37,6 +37,7 @@ each; `src/app/` what the keys and commands do; `src/ui/` how it is drawn;
 | `wave.rs`, `wave/` | Waveforms: for each signal only its changes; the readers of VCD and GHW. |
 | `values.rs` | What the values of a signal stand for, by its declaration. |
 | `live.rs`, `live/` | The code at a moment of a waveform: an evaluator of expressions with its values, and what each row says then. |
+| `changes.rs` | Two versions of a file compared as blocks. |
 | `extract.rs`, `inline.rs` | Statements as a module of their own, and an instance's module in its place. |
 | `why.rs` | The assignment that gave a signal its value, and what that read. |
 | `order.rs`, `sim.rs` | The files a unit needs in their order, and the commands that simulate it. |
@@ -61,6 +62,7 @@ each; `src/app/` what the keys and commands do; `src/ui/` how it is drawn;
 | `convert.rs`, `chains.rs`, `states.rs`, `crossing.rs` | What `␣ca` offers: other forms of a statement, `if` ↔ `case`, resets; and the state machines and clocks shown. |
 | `live.rs`, `why.rs` | The values next to the code, and moving through them; from a value to where it came from. |
 | `testbench.rs`, `simulate.rs` | A testbench of an entity; running it and opening its waveform. |
+| `changes.rs` | `:changes` and `blox --changes`; the blocks in the git view. |
 | `results.rs` | `:timing`, `:usage`, `:builds`, and the slow paths on the rows. |
 | `program.rs` | Programming a card, and the question before it. |
 | `recover.rs` | Copies of unsaved work, and the offer after a crash. |

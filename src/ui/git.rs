@@ -282,7 +282,9 @@ pub(super) fn draw_git(f: &mut Frame, app: &mut App, area: Rect) {
                 GREEN
             } else if l.starts_with('-') {
                 RED
-            } else if l.starts_with("@@") {
+            } else if l.starts_with("~ ") || l.starts_with("^ ") {
+                YELLOW
+            } else if l.starts_with("@@") || l.starts_with("= ") {
                 CYAN
             } else if l.contains('✗') || l.contains("NOT INITIALISED") || l.contains("CONFLICT") {
                 RED
