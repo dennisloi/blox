@@ -73,7 +73,7 @@ impl Workspace {
         }
         self.pkg = crate::addon::package(&p.target.device, &p.target.package);
         if self.primitives.is_empty() {
-            for (_, files) in crate::addon::vendor_libraries() {
+            for (_, files) in crate::addons::libraries() {
                 for f in files {
                     if let Some(t) = crate::vhdfile::text(&f) {
                         self.primitives.extend(crate::design::units(&t, &f));

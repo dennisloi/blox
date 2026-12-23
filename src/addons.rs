@@ -27,7 +27,7 @@ use crate::tasks::Spec;
 use ratatui::style::Color;
 use std::any::{Any, TypeId};
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
@@ -37,6 +37,17 @@ include!(concat!(env!("OUT_DIR"), "/addons_mod.rs"));
 
 pub fn all() -> impl Iterator<Item = &'static dyn Addon> {
     ADDONS.iter().copied()
+}
+
+/// The libraries of the vendor's addon, and those only the others have.
+pub fn libraries() -> Vec<(String, Vec<PathBuf>)> {
+    let mut out = crate::addon::vendor_libraries();
+    for (name, files) in all().flat_map(|a| a.libraries()) {
+        if !out.iter().any(|(n, _)| n.eq_ignore_ascii_case(&name)) {
+            out.push((name, files));
+        }
+    }
+    out
 }
 
 /// What an addon can do. Every method does nothing unless it is written.
@@ -53,6 +64,12 @@ pub trait Addon: Sync {
 
     /// More of the project for `blox --project`, one line each.
     fn project_lines(&self, p: &Project) -> Vec<String> {
+        vec![]
+    }
+
+    /// Libraries of its vendor's primitives for the analysis: name, files.
+    /// (Of a name the vendor's addon has too, that one's are taken.)
+    fn libraries(&self) -> Vec<(String, Vec<PathBuf>)> {
         vec![]
     }
 

@@ -37,6 +37,9 @@ pub struct Problem {
 pub struct Target {
     pub device: String,
     pub package: String,
+    /// its speed grade: `6` (what an addon builds with)
+    #[allow(dead_code)]
+    pub speed: String,
     /// what the board's JTAG chain must answer before it is programmed
     pub idcode: String,
     /// as the titles say it (empty: device and package)
@@ -54,6 +57,7 @@ struct Config {
     bitstream: Option<String>,
     device: String,
     package: String,
+    speed: String,
     idcode: String,
     vunit: bool,
     tasks: BTreeMap<String, String>,
@@ -94,6 +98,8 @@ pub struct Project {
     pub reports: Vec<PathBuf>,
     /// how the testbenches are run by `:simulate`
     pub simulation: crate::sim::Config,
+    /// the tables of `.blox/project.toml` that are for an addon: `[name]`
+    pub settings: BTreeMap<String, toml::Value>,
     /// what an addon knows of it besides
     #[allow(dead_code)]
     pub addon: crate::addon::Project,
@@ -195,9 +201,24 @@ impl Project {
         p
     }
 
+    /// blox's own part of the file; the tables with an addon's name go to
+    /// `settings`, for it.
+    fn parse_config(&mut self, text: &str) -> Result<Config, toml::de::Error> {
+        let all: toml::Table = toml::from_str(text)?;
+        let (addons, own): (toml::Table, toml::Table) = all.into_iter().partition(|(k, v)| v.is_table() && !["tasks", "simulation"].contains(&k.as_str()));
+        for (name, v) in addons {
+            if !crate::addons::WITH.iter().any(|(n, _, _)| *n == name) {
+                self.problem(PSev::Warning, format!("{FILE}: [{name}] is not blox's, and this blox has no addon of that name"), Some(&self.root.join(FILE)));
+            }
+            self.settings.insert(name, v);
+        }
+        // (from the text, for the line of a mistake)
+        if self.settings.is_empty() { toml::from_str(text) } else { own.try_into() }
+    }
+
     fn read_config(&mut self) {
         let f = self.root.join(FILE);
-        let c = match crate::vhdfile::if_there(&f).and_then(|t| t.map(|t| toml::from_str::<Config>(&t).map_err(|e| format!("{FILE}: {e}"))).transpose()) {
+        let c = match crate::vhdfile::if_there(&f).and_then(|t| t.map(|t| self.parse_config(&t).map_err(|e| format!("{FILE}: {e}"))).transpose()) {
             Ok(None) => return,
             Ok(Some(c)) => c,
             Err(e) => {
@@ -221,7 +242,7 @@ impl Project {
         };
         let (lpf, ldc) = (file("lpf", c.lpf), file("ldc", c.ldc));
         (self.lpf, self.ldc) = (lpf, ldc);
-        self.target = Target { device: c.device, package: c.package, idcode: c.idcode, text: String::new() };
+        self.target = Target { device: c.device, package: c.package, speed: c.speed, idcode: c.idcode, text: String::new() };
         self.bitstream = c.bitstream.map(|b| normalize(&self.root.join(b)));
         self.vunit = c.vunit;
         self.tasks = c.tasks.into_iter().collect();
@@ -348,7 +369,7 @@ pub fn template(p: &Project, top: Option<&str>) -> String {
     if let Some(f) = constraint("ldc") {
         o.push_str(&format!("ldc = {f}\n"));
     }
-    o.push_str("# device = \"LFE5U-25F\"\n# package = \"CABGA256\"\n");
+    o.push_str("# device = \"LFE5U-25F\"\n# package = \"CABGA256\"\n# speed = \"6\"\n");
     o.push_str("# what :program loads, once the build has written it\n# bitstream = \"build/top.bit\"\n\n");
     o.push_str("# shell commands, run in this folder: build (␣Bb), test (␣Bt), clean (␣Bc),\n# and any other name (:task <name>)\n[tasks]\n# build = \"make\"\n# test = \"make test\"\n# clean = \"make clean\"\n");
     o.push_str("\n# :simulate (␣BS): GHDL or NVC runs the testbench of the entity here\n# [simulation]\n# simulator = \"ghdl\"\n# stop = \"1 ms\"\n");

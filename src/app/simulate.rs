@@ -121,7 +121,7 @@ impl App {
         own.reverse();
         let simulator = sim::find(config.simulator.as_deref())?;
 
-        let libraries = crate::addon::vendor_libraries();
+        let libraries = crate::addons::libraries();
         let text = crate::vhdfile::text(&file).unwrap_or_default();
         let library = order::library_named(&text, &libraries).unwrap_or(if library.is_empty() || library == "defaultlib" { "work".into() } else { library.to_ascii_lowercase() });
         // (`work` is what the library in use is called: not a name of one)

@@ -2,6 +2,24 @@
 
 use super::*;
 
+/// The table of an addon this blox does not have is said, and the rest read.
+#[test]
+fn tables_for_addons() {
+    let root = tmpdir("tables").canonicalize().unwrap();
+    std::fs::create_dir_all(root.join(".blox")).unwrap();
+    std::fs::write(root.join(".blox/project.toml"), "top = \"t\"\nspeed = \"8\"\n[nobodys]\nx = 1\n[tasks]\nbuild = \"make\"\n").unwrap();
+    let p = crate::project::Project::load(&root);
+    assert_eq!((p.top.as_deref(), p.target.speed.as_str(), p.task("build")), (Some("t"), "8", Some("make")));
+    assert_eq!(p.settings["nobodys"].get("x").and_then(|x| x.as_integer()), Some(1));
+    assert!(p.problems.iter().any(|x| x.msg.contains("[nobodys]") && x.sev == crate::project::PSev::Warning));
+    // a mistake is still one
+    for bad in ["tpo = \"t\"\n", "tpo = \"t\"\n[nobodys]\nx = 1\n"] {
+        std::fs::write(root.join(".blox/project.toml"), bad).unwrap();
+        let p = crate::project::Project::load(&root);
+        assert!(p.problems.iter().any(|x| x.msg.contains("tpo") && x.sev == crate::project::PSev::Error), "{:?}", p.problems);
+    }
+}
+
 #[test]
 fn unused_signals_are_reported() {
     // the unused-declaration linter only speaks about the project's libraries

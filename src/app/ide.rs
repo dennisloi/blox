@@ -67,7 +67,7 @@ impl App {
         if let Some(p) = &self.ws.project {
             // testbenches need their framework's libraries: analysed when opened, not project wide
             let files: Vec<PathBuf> = p.vhdl_files().into_iter().filter(|f| !p.is_testbench(f)).collect();
-            self.analyzer.send(crate::analysis::Req::Project { files, library: p.library.clone(), vendor: crate::addon::vendor_libraries() });
+            self.analyzer.send(crate::analysis::Req::Project { files, library: p.library.clone(), vendor: crate::addons::libraries() });
         }
         if let Some(p) = &self.ws.project {
             let root = p.root.clone();

@@ -39,6 +39,8 @@ hook, with a comment that says what it is for. An addon can
 ## What a small addon can add
 
 * leader keys, `:` commands, help, tasks, marks on the rows, pages;
+* settings of its own, in a table with its name in `.blox/project.toml`
+  (`Project::settings`), and libraries with a vendor's primitives;
 * to the project that was read, and the build in the place of the one there
   is;
 * what to check on a project's board before its JTAG chain is scanned;

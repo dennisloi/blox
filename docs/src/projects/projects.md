@@ -25,6 +25,7 @@ lpf = "constraints/top.lpf"
 ldc = "constraints/top.ldc"
 device = "LFE5U-25F"
 package = "CABGA256"
+speed = "6"                          # its speed grade
 idcode = "0x41111043"                # the JTAG chain must have it before a load
 bitstream = "build/top.bit"          # what :program loads
 reports = ["build/report.json"]      # nextpnr's: for :timing and :usage
@@ -43,7 +44,9 @@ stop = "100 us"                      # the latest time a simulation runs to
 
 Paths are relative to the project's folder. A file that is not there, a key
 that is not one of these and a pattern of `vhdl_ls.toml` that matches
-nothing are listed in the problems (`␣Px`).
+nothing are listed in the problems (`␣Px`). A table with the name of an
+[addon](../reference/extending.md) this blox was built with (`[ecp5]`) is
+for that addon.
 
 A file is a testbench when it is in a folder `sim`, `tb`, `testbench` or
 `testbenches`, or is called `x_tb.vhd` or `tb_x.vhd`.

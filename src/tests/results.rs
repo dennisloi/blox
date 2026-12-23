@@ -266,6 +266,10 @@ architecture rtl of t is begin u_m : entity work.mid generic map (N => 4); end a
     let own = |n: &str| crate::results::spelled(idx, "t", n);
     assert_eq!(own("u_m.a_gen:1.on_gen.b_gen:3.u.r_s"), "u_m/a_gen[5].on_gen.b_gen[7].u/r_s");
     assert_eq!(own("u_m.a_gen:2.on_gen.b_gen:1.x_s"), "u_m/a_gen[4].on_gen.b_gen[4].x_s");
+    // and back
+    let back = |n: &str| crate::design::dotted_name(idx, "t", n);
+    assert_eq!(back("u_m/a_gen[5].on_gen.b_gen[7].u/r_s"), "u_m.a_gen:1.on_gen.b_gen:3.u.r_s");
+    assert_eq!([back("u_m/a_gen[4].on_gen.b_gen[4].x_s[3]"), back("clk")], ["u_m.a_gen:2.on_gen.b_gen:1.x_s[3]", "clk"]);
     // what is not in the source stays
     assert_eq!(own("u_m.other:2.x_s"), "u_m/other[2].x_s");
     assert_eq!(idx.resolve_net("t", &own("u_m.a_gen:1.on_gen.b_gen:3.u.r_s")).unwrap().0, "leaf");

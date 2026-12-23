@@ -148,6 +148,16 @@ impl Arch {
         })
     }
 
+    /// The other way: which one (from 1) the iteration `i` is.
+    #[allow(dead_code)]
+    pub fn ordinal(&self, label: &str, i: i64, env: &Env) -> Option<(usize, Env)> {
+        self.gens.iter().filter(|g| g.label.eq_ignore_ascii_case(label)).find_map(|g| {
+            let GenKind::For { var, range } = &g.kind else { return None };
+            let n = range_of(range, env)?.pos(i)?;
+            Some((n + 1, with_var(env, var, i)))
+        })
+    }
+
     /// Do these scopes (`gen[0].if_gen`) name the generates around something?
     /// None written: any.
     fn in_scope(&self, scope: &[usize], given: &[(String, Option<i64>)]) -> bool {
@@ -179,6 +189,35 @@ fn parts(comp: &str) -> Vec<(String, Option<i64>)> {
         }
     }
     out
+}
+
+/// A name in GHDL's and yosys' spelling, the other way of
+/// [`crate::results::spelled`]: `u_a/gen[1].u_b/cnt_s[3]` ->
+/// `u_a.gen:2.u_b.cnt_s[3]`, lower case.
+#[allow(dead_code)]
+pub fn dotted_name(idx: &Index, top: &str, name: &str) -> String {
+    let comps: Vec<&str> = clean(name).split('/').collect();
+    let mut out: Vec<String> = Vec::new();
+    for (k, c) in comps.iter().enumerate() {
+        let last = k + 1 == comps.len();
+        let at = idx.place(top, &comps[..k]).ok();
+        let mut env = at.as_ref().map(|p| p.env.clone()).unwrap_or_default();
+        let all = parts(c);
+        for (n, (label, i)) in all.iter().enumerate() {
+            let turn = i.and_then(|i| Some((i, at.as_ref()?.arch?.ordinal(label, i, &env)?)));
+            out.push(match (turn, i) {
+                (Some((_, (nth, inside))), _) => {
+                    env = inside;
+                    format!("{label}:{nth}")
+                }
+                // (a bit of the signal)
+                (None, Some(i)) if last && n + 1 == all.len() => format!("{label}[{i}]"),
+                (None, Some(i)) => format!("{label}:{i}"),
+                (None, None) => label.clone(),
+            });
+        }
+    }
+    out.join(".")
 }
 
 /// A netlist's name in blox's spelling, lower case: `\gen(1)\.inst/q` and
