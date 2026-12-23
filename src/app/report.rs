@@ -182,7 +182,7 @@ impl App {
         let (file_stamp, when) = stamp();
         let md = dir.join(format!("{file_stamp}.md"));
         let mut s = format!("# blox report, {when}\n\n{text}\n\n## Where\n\n");
-        s.push_str(&format!("- blox {} ({}, built {})\n", env!("CARGO_PKG_VERSION"), env!("BLOX_GIT"), env!("BLOX_BUILT")));
+        s.push_str(&format!("- blox {}\n", crate::version()));
         if let Some(f) = &self.file {
             let line = self.rows.get(self.cur.row).map(|_| self.cur.row + 1).unwrap_or(0);
             s.push_str(&format!("- file: {} (row {line}, field {})\n", f.display(), self.cur.field));

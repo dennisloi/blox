@@ -29,9 +29,29 @@ To keep the `blox` of your `PATH` up to date with the sources:
 cargo install --path . --locked     # writes ~/.cargo/bin/blox
 ```
 
+## With addons
+
+A vendor's tools, boards on other machines and the like are
+[addons](../reference/extending.md). They are built into blox: put the ones
+you want in the folder `addons/` of the blox sources, in any mix.
+
+```sh
+git clone <the addon's repository> addons/<name>    # or a link to its folder
+cargo addons                        # which there are
+cargo addons install                # blox with all of them, on your PATH
+cargo addons --with a,b install     # with these only
+```
+
+`cargo addons` takes any other command of Cargo too (`build --release`,
+`test`), for that blox. `cargo install --path .` is always the blox without
+them. An addon can need libraries of the system: its README says which.
+
+## After an update
+
 An open blox picks up the new binary with `␣R` (`:reload`): buffers saved,
 the same file and line.
 
 `blox --version`, `:version`, the first message after starting and the help
 screen's title show the version, the git commit and the build time: this
-is early alpha, so check you run the latest.
+is early alpha, so check you run the latest. The first two also list the
+addons, each with its commit.

@@ -1,0 +1,10 @@
+[package]
+name = "xtask"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MIT"
+description = "cargo addons: blox built together with the addons in addons/"
+
+[dependencies]
+toml_edit = "0.22"

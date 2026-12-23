@@ -60,13 +60,19 @@ use std::time::Duration;
 /// `0.2.0-alpha (3b8b66f, built 2026-11-20 10:12)`
 pub const VERSION: &str = concat!(env!("CARGO_PKG_VERSION"), " (", env!("BLOX_GIT"), ", built ", env!("BLOX_BUILT"), ")");
 
+/// The same and ` with net 1a2b3c4`: the addons it was built with.
+pub fn version() -> String {
+    let with: Vec<String> = addons::WITH.iter().map(|(name, _, commit)| format!("{name} {commit}")).collect();
+    format!("{VERSION}{}{}", if with.is_empty() { "" } else { " with " }, with.join(", "))
+}
+
 fn main() -> io::Result<()> {
     // the path, before `cargo build` replaces the file (then /proc/self/exe
     // names the old, deleted one)
     let exe = std::env::current_exe().ok();
     let arg = std::env::args().nth(1);
     if matches!(arg.as_deref(), Some("-V" | "--version")) {
-        println!("blox {VERSION}");
+        println!("blox {}", version());
         return Ok(());
     }
     if matches!(arg.as_deref(), Some("-h" | "--help")) {

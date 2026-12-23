@@ -308,6 +308,9 @@ fn a_port_is_set_up_once() {
 #[test]
 #[cfg(not(blox_addon))]
 fn a_board_on_another_machine_is_not_the_one_here() {
+    if crate::addons::machines().is_some() {
+        return;
+    }
     let root = fixture("elsewhere");
     set_board(&root, "jtag_in_use = \"cable\"\nserial_in_use = \"port\"\nremotes = [\"lab-pc\"]\n\n[[jtag]]\nname = \"cable\"\ncable = \"ft2232\"\nhost = \"lab-pc\"\n\n[[serial]]\nname = \"port\"\nport = \"/dev/ttyACM0\"\nhost = \"lab-pc\"\n");
     let mut app = App::new(Some(root.display().to_string()));

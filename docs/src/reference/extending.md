@@ -3,8 +3,10 @@
 blox knows VHDL, constraint files, git, openFPGALoader and the commands a
 project names. A vendor's tools are something else: their own kind of
 project, the messages they print, their debug cores, the pins of their
-packages. That can be added by an **addon of blox**, a Rust package that is
-built together with blox and gives one `blox` binary.
+packages. That can be added by an **addon of blox**: Rust code in a folder of
+its own that is built together with blox and gives one `blox` binary. Which
+addons a blox has is up to who builds it:
+[With addons](../getting-started/install.md#with-addons).
 
 (A [board addon](../board/addons.md) is a program that drives one board. It
 needs no build of blox.)
@@ -53,44 +55,51 @@ keeps those it does not know.
 ## How it is put together
 
 ```text
-my-blox/
-├── Cargo.toml      [[bin]] name = "blox", path = "blox/src/main.rs"
-├── build.rs        calls build() of blox/build.rs
-├── blox/           the blox sources (a git submodule)
-├── vendor/         the vendor's addon:
-│   ├── src/mod.rs      every item of blox/src/addon.rs, doing something
-│   └── docs/src/       its pages, with a SUMMARY.md
-└── small/          one more:
-    ├── src/mod.rs      pub static ADDON: Small = Small; impl Addon for Small { … }
-    └── docs/src/
+my-addon/
+├── addon.toml      what it is called, and what it needs
+├── src/mod.rs      a vendor's: every item of blox's src/addon.rs, doing something
+│                   a small one: pub static ADDON: Mine = Mine; impl Addon for Mine { … }
+└── docs/src/       its pages, with a SUMMARY.md (may be left out)
 ```
 
-The dependencies of its `Cargo.toml` are blox's and those of the addons.
-`build.rs` is:
+`addon.toml`:
 
-```rust
-use std::path::Path;
+```toml
+name = "my_addon"          # small letters, digits and _: the module crate::addons::my_addon
+vendor = true              # it takes the place of src/addon.rs: the module is crate::addon
+needs = ["other"]          # addons it cannot do without
 
-#[allow(dead_code)]
-#[path = "blox/build.rs"]
-mod blox;
+[dependencies]             # as in a Cargo.toml: what blox itself does not have
+usb = { git = "https://…", rev = "…", optional = true }
 
-fn main() {
-    let here = std::env::var("CARGO_MANIFEST_DIR").unwrap();
-    let here = Path::new(&here);
-    blox::build(&here.join("blox"), here, Some(&here.join("vendor")), &[("small", &here.join("small"))]);
-}
+[features]
+default = ["usb"]
+usb = ["dep:usb"]
 ```
 
-(`None` and `&[]` are a blox without them. An addon and the package can be
-the same folder.)
+Only the name has to be there. `cargo addons` (`xtask/`) puts the addons in
+the folder `addons/` together with blox: it writes `addons/Cargo.toml`, with
+blox's dependencies and theirs, and a build script that gives their folders to
+`build()` in blox's `build.rs`. A crate that two of them want is there once,
+with the features of both; when they want two versions of it, that is said.
+Give a git dependency a `rev`: nothing else fixes it.
 
-`cargo build` in `my-blox` then builds blox with `vendor/src/mod.rs` in place
-of `src/addon.rs`, and the small ones as `crate::addons::small`. They are
-part of the crate, so all of blox is open to them (`crate::app::App`,
-`crate::project::Project`…). There is no stable interface: a hook that was
-changed is a compile error there.
+An addon is part of the crate, so all of blox is open to it
+(`crate::app::App`, `crate::project::Project`…). There is no stable interface:
+a hook that was changed is a compile error there. Its tests run with
+`cargo addons test`, next to blox's.
 
-The list of keys and commands of this book is of one build: with addons that
-add some, `cargo run -- --doc-keys > docs/src/reference/keys.md` in one of
-their folders.
+The page of the [keys and commands](keys.md) is made inside blox, so it has
+those of every addon that is in it.
+
+## A preset
+
+A repository can also have blox and some addons at commits that were tested
+together, for `cargo install --path <folder> --locked`. In the blox that is in
+it (a git submodule):
+
+```sh
+cargo addons --package <folder> <addon's folder>…
+```
+
+writes that package to `<folder>`; it is committed, `Cargo.lock` too.

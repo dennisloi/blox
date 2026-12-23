@@ -31,7 +31,8 @@ use std::path::Path;
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
-// the modules, by the names build.rs is given, and ADDONS
+// the modules, by the names build.rs is given, ADDONS, and WITH: the name,
+// the folder and the commit of each addon, the vendor's too
 include!(concat!(env!("OUT_DIR"), "/addons_mod.rs"));
 
 pub fn all() -> impl Iterator<Item = &'static dyn Addon> {

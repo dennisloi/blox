@@ -10,13 +10,20 @@ use unicode_width::UnicodeWidthStr;
 
 include!(concat!(env!("OUT_DIR"), "/docs_pages.rs"));
 
+type Page = (&'static str, &'static str, &'static str, &'static str);
+
 /// A page: (path in docs/src, title, part, text).
-pub fn pages() -> &'static [(&'static str, &'static str, &'static str, &'static str)] {
-    PAGES
+pub fn pages() -> &'static [Page] {
+    static ALL: std::sync::OnceLock<Vec<Page>> = std::sync::OnceLock::new();
+    // the keys are those of this blox: each addon adds some
+    ALL.get_or_init(|| PAGES.iter().map(|p| if p.0 == KEYS { (p.0, p.1, p.2, &*crate::app::leader::reference_md().leak()) } else { *p }).collect())
 }
 
+/// The page `blox --doc-keys` writes.
+pub const KEYS: &str = "reference/keys.md";
+
 pub fn index_of(path: &str) -> Option<usize> {
-    PAGES.iter().position(|p| p.0 == path)
+    pages().iter().position(|p| p.0 == path)
 }
 
 /// A page by a word of its path or title (`setup`, `configs`, `wide values`).
@@ -26,17 +33,17 @@ pub fn find(word: &str) -> Option<usize> {
         return None;
     }
     let stem = |p: &str| p.rsplit('/').next().unwrap_or(p).trim_end_matches(".md").to_lowercase();
-    PAGES
+    pages()
         .iter()
         .position(|p| stem(p.0) == w || p.0.trim_end_matches(".md") == w)
-        .or_else(|| PAGES.iter().position(|p| p.1.to_lowercase() == w))
-        .or_else(|| PAGES.iter().position(|p| p.1.to_lowercase().contains(&w) || stem(p.0).contains(&w)))
+        .or_else(|| pages().iter().position(|p| p.1.to_lowercase() == w))
+        .or_else(|| pages().iter().position(|p| p.1.to_lowercase().contains(&w) || stem(p.0).contains(&w)))
 }
 
 /// The pages whose text has the word: (page, the first line with it).
 pub fn search(word: &str) -> Vec<(usize, String)> {
     let w = word.to_lowercase();
-    PAGES
+    pages()
         .iter()
         .enumerate()
         .filter_map(|(i, p)| p.3.lines().find(|l| l.to_lowercase().contains(&w)).map(|l| (i, l.trim().chars().take(100).collect())))

@@ -74,6 +74,19 @@ cargo install --path . --locked    # or: blox on your PATH
 
 Details in [Install and run](docs/src/getting-started/install.md).
 
+## Addons
+
+blox alone knows no vendor's tools and no board. Addons add them: the ones
+you want go in [`addons/`](addons/README.md), in any mix, and are built in.
+
+```sh
+git clone <the addon's repository> addons/<name>    # as many as you want
+cargo addons install                                # blox with all of them
+```
+
+`cargo addons` lists what is there, `cargo addons --with a,b install` takes
+only some. How to write one: [Addons of blox](docs/src/reference/extending.md).
+
 ## Documentation
 
 The book is in [`docs/`](docs/src/SUMMARY.md) ([mdBook](https://rust-lang.github.io/mdBook/)):

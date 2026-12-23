@@ -36,6 +36,7 @@ each; `src/app/` what the keys and commands do; `src/ui/` how it is drawn;
 | `board.rs`, `boardcfg.rs`, `scan.rs` | Board addons, `.blox/board.toml`, what is plugged in. |
 | `wave.rs`, `values.rs` | VCD files, and what the values of a signal stand for. |
 | `addon.rs`, `addons.rs` | The hooks of a vendor's [addon of blox](extending.md); those of the small ones next to it. |
+| `xtask/` | `cargo addons`: the package of blox and the addons in `addons/`. |
 
 **The editor** (`app.rs` holds the state, `app/` what is done with it)
 

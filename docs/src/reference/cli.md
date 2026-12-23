@@ -9,7 +9,7 @@ blox ~/fw/blinky          # a project folder
 
 | option | does |
 |---|---|
-| `-V`, `--version` | the version, git commit and build time |
+| `-V`, `--version` | the version, git commit and build time, and the addons it was built with |
 | `-h`, `--help` | the usage |
 | `--project [folder]` | what blox reads from the project, and its problems |
 | `--check <files or folders>` | the import / save round trip: nothing lost, stable, no new syntax errors |

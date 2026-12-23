@@ -5,3 +5,6 @@
 /docs/book
 # blox's own log (src/log.rs)
 /logs
+# the addons built in, and the package made of them (addons/README.md)
+/addons/*
+!/addons/README.md

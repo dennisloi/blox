@@ -2,11 +2,17 @@
 
 use super::*;
 
-/// The book's key and command reference is what `blox --doc-keys` writes.
+/// The page of the keys: inside blox the ones of this build, whatever it was
+/// built with; in the book those of blox alone, as `blox --doc-keys` writes it.
 #[test]
 fn docs_keys_up_to_date() {
-    let page = crate::docs::pages().iter().find(|p| p.0 == "reference/keys.md").expect("the page of the keys");
-    assert!(page.3 == crate::app::leader::reference_md(), "docs/src/reference/keys.md is out of date: cargo run -- --doc-keys > docs/src/reference/keys.md");
+    let page = crate::docs::pages().iter().find(|p| p.0 == crate::docs::KEYS).expect("the page of the keys");
+    let keys = crate::app::leader::reference_md();
+    assert!(page.3 == keys);
+    if crate::addons::WITH.is_empty() {
+        let book = std::fs::read_to_string(concat!(env!("BLOX_REPO"), "/docs/src/reference/keys.md")).unwrap();
+        assert!(book == keys, "docs/src/reference/keys.md is out of date: cargo run -- --doc-keys > docs/src/reference/keys.md");
+    }
 }
 
 /// Every page of the book's SUMMARY exists (mdbook would make it empty),
@@ -14,8 +20,9 @@ fn docs_keys_up_to_date() {
 #[test]
 fn docs_links() {
     let link = regex::Regex::new(r"\]\(([^)\s]+)\)").unwrap();
-    let mut roots = vec![Path::new(env!("BLOX_REPO")).join("docs/src"), Path::new(env!("BLOX_SOURCE")).join("docs/src")];
-    roots.dedup();
+    // blox's book, and those of the addons that have one
+    let mut roots = vec![Path::new(env!("BLOX_REPO")).join("docs/src")];
+    roots.extend(crate::addons::WITH.iter().map(|a| Path::new(a.1).join("docs/src")).filter(|d| d.is_dir()));
     for src in &roots {
         let summary = std::fs::read_to_string(src.join("SUMMARY.md")).unwrap();
         for c in link.captures_iter(&summary) {

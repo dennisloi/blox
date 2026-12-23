@@ -7,6 +7,11 @@ license = "MIT"
 repository = "https://github.com/dennisloi/blox"
 description = "A structural (block based) VHDL IDE in the terminal, for FPGA projects"
 
+[workspace]
+# `cargo addons`; what is in addons/ is not part of this package
+members = ["xtask"]
+exclude = ["addons"]
+
 [dependencies]
 ratatui = "0.29"
 vhdl_lang = "0.88"

@@ -1,10 +1,10 @@
 //! Embeds the git commit and the build date, so `blox --version` and the
 //! title bar say which build is running, and the book's pages.
 //!
-//! A blox with addons (src/addon.rs, src/addons.rs) is a package of its own
-//! with this repository in a folder of it: its `Cargo.toml` has
-//! `[[bin]] path = "<folder>/src/main.rs"` and its build script calls
-//! [`build`] here with the folders of the addons.
+//! A blox with addons (src/addon.rs, src/addons.rs) is a package made by
+//! `cargo addons` (xtask/): its `Cargo.toml` has `[[bin]] path =
+//! "<blox>/src/main.rs"`, and its build script calls [`build`] here with the
+//! folders of the addons.
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -12,44 +12,75 @@ use std::process::Command;
 fn main() {
     // read when it runs, not env!: a build script compiled before the folder
     // was moved is reused, and would look for the pages in the old place
-    let here = std::env::var("CARGO_MANIFEST_DIR").unwrap();
-    build(Path::new(&here), Path::new(&here), None, &[]);
+    let here = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
+    // (easily forgotten: this is the blox without them)
+    let there = std::fs::read_dir(here.join("addons")).into_iter().flatten().flatten().filter(|e| e.path().join("addon.toml").is_file()).count();
+    if there > 0 {
+        println!("cargo:warning=this is blox without the {there} in addons/: `cargo addons install` is the one with them");
+    }
+    println!("cargo:rerun-if-changed={}", here.join("addons").display());
+    build(&here, &here, None, &[]);
 }
 
-/// blox from its repository at `blox`, for the package at `here`. An addon is
-/// a folder with its code in `src/mod.rs` and its pages in `docs/src`:
-/// `vendor` takes the place of src/addon.rs, the `addons` are next to it, each
-/// `crate::addons::<name>` (src/addons.rs).
-pub fn build(blox: &Path, here: &Path, vendor: Option<&Path>, addons: &[(&str, &Path)]) {
-    let built = here;
-    let git = |args: &[&str]| Command::new("git").arg("-C").arg(built).args(args).output().ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string());
-    let hash = git(&["rev-parse", "--short", "HEAD"]).unwrap_or_else(|| "nogit".into());
-    let dirty = git(&["status", "--porcelain", "--untracked-files=no"]).map(|s| !s.is_empty()).unwrap_or(false);
-    let date = Command::new("date").arg("+%Y-%m-%d %H:%M").output().ok().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
-    println!("cargo:rustc-env=BLOX_GIT={hash}{}", if dirty { "+dirty" } else { "" });
+/// blox from its repository at `blox`, with its log and reports in `home`. An
+/// addon is a name and a folder, with its code in `src/mod.rs` and its pages
+/// in `docs/src`: `vendor` takes the place of src/addon.rs, the `addons` are
+/// next to it, each `crate::addons::<name>` (src/addons.rs).
+pub fn build(blox: &Path, home: &Path, vendor: Option<(&str, &Path)>, addons: &[(&str, &Path)]) {
+    let real = |p: &Path| p.canonicalize().unwrap_or_else(|e| panic!("{}: {e}", p.display()));
+    let (blox, home) = (real(blox), real(home));
+    let addons: Vec<(&str, PathBuf)> = addons.iter().map(|(n, a)| (*n, real(a))).collect();
+    let vendor = vendor.map(|(n, a)| (n, real(a)));
+    let all: Vec<&(&str, PathBuf)> = vendor.iter().chain(&addons).collect();
+
+    let commit = commit(&blox);
+    let date = run("date", &["+%Y-%m-%d %H:%M"]).unwrap_or_default();
+    println!("cargo:rustc-env=BLOX_GIT={commit}");
     println!("cargo:rustc-env=BLOX_BUILT={date}");
     // where its logs and reports go, and (for the tests) this repository
-    println!("cargo:rustc-env=BLOX_SOURCE={}", built.display());
+    println!("cargo:rustc-env=BLOX_SOURCE={}", home.display());
     println!("cargo:rustc-env=BLOX_REPO={}", blox.display());
     println!("cargo:rustc-check-cfg=cfg(blox_addon)");
-    let folders: Vec<&Path> = vendor.into_iter().chain(addons.iter().map(|a| a.1)).collect();
-    for dir in [blox, here].iter().chain(&folders) {
-        for f in [".git/HEAD", ".git/index", "src"] {
-            println!("cargo:rerun-if-changed={}", dir.join(f).display());
-        }
+    println!("cargo:rerun-if-changed={}", blox.join("src").display());
+    for (_, a) in &all {
+        println!("cargo:rerun-if-changed={}", a.join("src").display());
     }
+
     let out = PathBuf::from(std::env::var("OUT_DIR").unwrap());
     let code = |a: &Path| a.join("src/mod.rs").display().to_string();
-    if let Some(a) = vendor {
+    if let Some((_, a)) = &vendor {
         println!("cargo:rustc-cfg=blox_addon");
         std::fs::write(out.join("addon_mod.rs"), format!("#[path = {:?}]\nmod addon;\n", code(a))).unwrap();
     }
     let mods: String = addons.iter().map(|(n, a)| format!("#[path = {:?}]\npub mod {n};\n", code(a))).collect();
     let list: Vec<String> = addons.iter().map(|(n, _)| format!("&{n}::ADDON")).collect();
-    std::fs::write(out.join("addons_mod.rs"), format!("{mods}static ADDONS: &[&dyn Addon] = &[{}];\n", list.join(", "))).unwrap();
+    let with: Vec<String> = all.iter().map(|(n, a)| format!("({n:?}, {:?}, {:?})", a.display().to_string(), self::commit(a))).collect();
+    std::fs::write(out.join("addons_mod.rs"), format!("{mods}static ADDONS: &[&dyn Addon] = &[{}];\npub static WITH: &[(&str, &str, &str)] = &[{}];\n", list.join(", "), with.join(", "))).unwrap();
     let mut books = vec![blox.join("docs/src")];
-    books.extend(folders.iter().map(|a| a.join("docs/src")).filter(|b| b.join("SUMMARY.md").is_file()));
+    books.extend(all.iter().map(|(_, a)| a.join("docs/src")).filter(|b| b.join("SUMMARY.md").is_file()));
     std::fs::write(out.join("docs_pages.rs"), pages(&books)).unwrap();
+}
+
+fn run(program: &str, args: &[&str]) -> Option<String> {
+    Command::new(program).args(args).output().ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+}
+
+/// The commit a folder is at, `+dirty` when something in it was changed.
+fn commit(folder: &Path) -> String {
+    let at = folder.display().to_string();
+    let git = |args: &[&str]| run("git", &[&["-C", at.as_str()], args].concat());
+    if let Some(dir) = git(&["rev-parse", "--absolute-git-dir"]) {
+        for f in ["HEAD", "index"] {
+            println!("cargo:rerun-if-changed={dir}/{f}");
+        }
+    }
+    // (a copy without its .git in addons/ is not part of the repository around it)
+    if git(&["ls-files", "--", "."]).is_none_or(|files| files.is_empty()) {
+        return "nogit".into();
+    }
+    let Some(hash) = git(&["rev-parse", "--short", "HEAD"]) else { return "nogit".into() };
+    let dirty = git(&["status", "--porcelain", "--untracked-files=no", "--", "."]).is_some_and(|s| !s.is_empty());
+    hash + if dirty { "+dirty" } else { "" }
 }
 
 struct Page {

@@ -78,7 +78,8 @@ fn a_paste_goes_into_the_line_being_typed() {
 
 #[test]
 fn keys_the_explorer_does_not_know_do_not_edit() {
-    let (_, _, mut app) = two_files("explorer-keys");
+    let (a, _, mut app) = two_files("explorer-keys");
+    app.explorer.root = a.parent().unwrap().to_path_buf();
     typ(&mut app, " e");
     assert!(app.explorer.focused);
     let (text, cur) = (app.compiled.text.clone(), app.cur);

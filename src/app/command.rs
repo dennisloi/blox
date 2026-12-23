@@ -295,7 +295,7 @@ impl App {
             }
             "keys" | "shortcuts" => self.keys_picker(),
             "find" | "files" | "ff" => self.find_files(),
-            "version" | "ver" => self.info(format!("blox {}", crate::VERSION)),
+            "version" | "ver" => self.info(format!("blox {}", crate::version())),
             "lsp" | "LspRestart" => self.restart_lsp(),
             "output" | "out" => {
                 let Some(on) = self.on_off("output", arg, self.show_output) else { return };
