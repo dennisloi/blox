@@ -45,6 +45,8 @@ pub enum PickAct {
     Prompt(String),
     /// Run the leader binding with these keys.
     Leader(String),
+    /// Why a signal is what it is at a sample (`:why`).
+    Why(super::why::Ask),
 }
 
 #[derive(Clone, Debug)]
@@ -65,6 +67,8 @@ pub struct Picker {
     pub fuzzy: bool,
     /// rows on screen (set by the drawing)
     pub page: usize,
+    /// at the bottom, as high as its items: the code stays in sight
+    pub low: bool,
 }
 
 /// How well `w` matches `label` / `detail`: lower is better, None = no match.
@@ -200,7 +204,7 @@ impl App {
             return;
         }
         self.popup = None;
-        self.picker = Some(Picker { title: title.to_string(), items, filter: LineEdit::default(), sel: 0, fuzzy: false, page: 10 });
+        self.picker = Some(Picker { title: title.to_string(), items, filter: LineEdit::default(), sel: 0, fuzzy: false, page: 10, low: false });
     }
 
     pub(super) fn picker_key(&mut self, k: KeyEvent) {
@@ -242,6 +246,7 @@ impl App {
             PickAct::Cmd(c) => self.execute(&c),
             PickAct::Prompt(c) => self.prompt_command(&c),
             PickAct::Leader(keys) => self.run_leader(&keys),
+            PickAct::Why(a) => self.why_of(a, true),
         }
     }
 

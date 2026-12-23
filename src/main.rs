@@ -48,6 +48,7 @@ mod vhdfile;
 mod vsg;
 mod warnings;
 mod wave;
+mod why;
 mod widths;
 mod workspace;
 #[cfg(test)]

@@ -88,12 +88,6 @@ impl Scope {
         }
     }
 
-    /// The first iteration of a for-generate it has (or `wanted`).
-    pub fn turn(&self, gen: &str, wanted: Option<i64>) -> Option<i64> {
-        let all = self.turns(gen);
-        wanted.filter(|w| all.contains(w)).or(all.first().copied())
-    }
-
     /// Its iterations with signals in them (`a_gen[0].b_gen`).
     pub fn turns(&self, gen: &str) -> Vec<i64> {
         let start = format!("{gen}[");
@@ -151,7 +145,8 @@ pub fn at_path<'a>(doc: &Doc, path: &[(usize, usize)], mut e: Eval<'a>, turns: &
             "ifgen" => e.gens += &format!("{}.", label()),
             "forgen" => {
                 let key = format!("{}{}", e.gens, label());
-                let Some(i) = e.scope.turn(&key, turns.get(&key).copied()) else { continue };
+                let all = turns_of(&e, &key, &b.fields[2]);
+                let Some(i) = turns.get(&key).filter(|i| all.contains(i)).or(all.first()).copied() else { continue };
                 let mut var = crate::design::Names::default();
                 var.constant(&b.fields[1].trim().to_ascii_lowercase(), "integer", &i.to_string());
                 (e.env, e.gens) = (e.env.with(var), format!("{key}[{i}]."));
@@ -160,6 +155,16 @@ pub fn at_path<'a>(doc: &Doc, path: &[(usize, usize)], mut e: Eval<'a>, turns: &
         }
     }
     e
+}
+
+/// The turns of a for-generate (`a_gen[0].b_gen`): those with signals in the
+/// waveform, else all there are.
+pub fn turns_of(e: &Eval, gen: &str, range: &str) -> Vec<i64> {
+    let seen = e.scope.turns(gen);
+    if !seen.is_empty() {
+        return seen;
+    }
+    range_of(range, &e.env).map(|r| (r.low()..=r.high()).take(256).collect()).unwrap_or_default()
 }
 
 /// A signal that an expression names, as it is written there.
@@ -415,6 +420,11 @@ impl Eval<'_> {
             (_, Some(V::Bool(b))) => b.to_string(),
             _ => self.wave.value(r.signal, self.k).map_or("?".into(), |v| self.wave.fmt(r.signal, v, radix(r.signal))),
         }
+    }
+
+    /// A signal's value in hexadecimal.
+    pub fn shown_signal(&self, i: usize) -> String {
+        self.wave.value(i, self.k).map_or("?".into(), |v| self.wave.fmt(i, v, 16))
     }
 
     /// Another value, as if signal `of` had it.

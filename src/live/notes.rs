@@ -2,7 +2,7 @@
 //! value of what it declares or assigns, whether its condition holds, which
 //! `when` is taken.
 
-use super::{on_edge, Eval, V};
+use super::{on_edge, turns_of, Eval, V};
 use crate::design::Names;
 use crate::doc::{Block, Node, NodeKind, RowKind};
 use crate::template::Cat;
@@ -235,7 +235,8 @@ impl<'a> Walk<'a> {
             }
             "forgen" => {
                 let key = format!("{}{}", at.e.gens, field(0).to_ascii_lowercase());
-                let Some(i) = at.e.scope.turn(&key, self.turns.get(&key).copied()) else { return };
+                let all = turns_of(&at.e, &key, field(2));
+                let Some(i) = self.turns.get(&key).filter(|i| all.contains(i)).or(all.first()).copied() else { return };
                 let mut var = Names::default();
                 var.constant(&field(1).to_ascii_lowercase(), "integer", &i.to_string());
                 self.note(n.id, RowKind::Header, at, Is::Value, format!("{} = {i}", field(1)));

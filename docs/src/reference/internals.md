@@ -37,6 +37,7 @@ each; `src/app/` what the keys and commands do; `src/ui/` how it is drawn;
 | `wave.rs`, `wave/` | Waveforms: for each signal only its changes; the readers of VCD and GHW. |
 | `values.rs` | What the values of a signal stand for, by its declaration. |
 | `live.rs`, `live/` | The code at a moment of a waveform: an evaluator of expressions with its values, and what each row says then. |
+| `why.rs` | The assignment that gave a signal its value, and what that read. |
 | `order.rs`, `sim.rs` | The files a unit needs in their order, and the commands that simulate it. |
 | `addon.rs`, `addons.rs` | The hooks of a vendor's [addon of blox](extending.md); those of the small ones next to it. |
 | `xtask/` | `cargo addons`: the package of blox and the addons in `addons/`. |
@@ -56,7 +57,7 @@ each; `src/app/` what the keys and commands do; `src/ui/` how it is drawn;
 | `files.rs`, `disk.rs`, `bufwin.rs`, `explorer.rs` | Reading and writing, files changed on disk, buffers and windows, the file tree. |
 | `diags.rs`, `ide.rs`, `run.rs` | Answers of the analysis, project actions, tasks and the log. |
 | `convert.rs`, `chains.rs`, `states.rs` | What `␣ca` offers: other forms of a statement, `if` ↔ `case`, resets; and the state machines and clocks shown. |
-| `live.rs` | The values next to the code, and moving through them. |
+| `live.rs`, `why.rs` | The values next to the code, and moving through them; from a value to where it came from. |
 | `testbench.rs`, `simulate.rs` | A testbench of an entity; running it and opening its waveform. |
 | `program.rs` | Programming a card, and the question before it. |
 | `recover.rs` | Copies of unsaved work, and the offer after a crash. |

@@ -275,6 +275,18 @@ impl Doc {
         &self.list(parent, b)[i]
     }
 
+    /// The same, of a path that may lead nowhere.
+    pub fn node_at(&self, p: &[(usize, usize)]) -> Option<&Node> {
+        let mut l = &self.root;
+        for (k, &(_, i)) in p.iter().enumerate() {
+            let n = l.get(i)?;
+            let Some(&(body, _)) = p.get(k + 1) else { return Some(n) };
+            let NodeKind::Block(b) = &n.kind else { return None };
+            l = b.bodies.get(body)?;
+        }
+        None
+    }
+
     pub fn node_mut(&mut self, p: &[(usize, usize)]) -> &mut Node {
         let (&(b, i), parent) = p.split_last().expect("empty path");
         &mut self.list_mut(parent, b)[i]

@@ -4,7 +4,7 @@ use super::*;
 use std::time::Instant;
 
 /// `file` of tests/data/ open, with a waveform of the design closed (kept).
-fn seen(tag: &str, file: &str, wave: &str) -> App {
+pub(super) fn seen(tag: &str, file: &str, wave: &str) -> App {
     let root = data(tag);
     std::fs::create_dir_all(root.join(".blox")).unwrap();
     std::fs::write(root.join(".blox/project.toml"), "top = \"blinky\"\n").unwrap();
@@ -16,18 +16,18 @@ fn seen(tag: &str, file: &str, wave: &str) -> App {
 }
 
 /// What is after the code on the rows with `text`.
-fn notes(app: &mut App, text: &str) -> Vec<String> {
+pub(super) fn notes(app: &mut App, text: &str) -> Vec<String> {
     let s = screen(app, 150, 90);
     s.lines().filter_map(|l| l.split_once(text)).map(|(_, r)| r.trim_end_matches(['│', ' ']).trim().to_string()).collect()
 }
 
 /// To the first row with `text` in it, its field `field`.
-fn on(app: &mut App, text: &str, field: usize) {
+pub(super) fn on(app: &mut App, text: &str, field: usize) {
     let row = (0..app.rows.len()).find(|&r| (0..app.nfields(r)).any(|f| app.field_text(r, f).is_some_and(|t| t.contains(text)))).unwrap_or_else(|| panic!("no {text}"));
     (app.cur.row, app.cur.field, app.cur.ch) = (row, field, 0);
 }
 
-fn time(app: &App) -> String {
+pub(super) fn time(app: &App) -> String {
     let w = app.wave_kept.as_ref().or(app.wave.as_ref()).unwrap();
     w.raw.time(w.cursor).unwrap()
 }

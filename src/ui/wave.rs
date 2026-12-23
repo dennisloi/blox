@@ -11,7 +11,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Clear, Paragraph};
 use ratatui::Frame;
 
-const KEYS: &str = " h/l cursor · ^h/^l faster · H/L page · t trigger · x/X marker A/B · [/] go to it · f clock MHz · j/k signal · y copy the value · / find a value · n/N next match / change · +/- zoom · r/R radix (signal/all) · o open bus · p paths · s 1-bit style · g spacing · c clock · w save .vcd";
+const KEYS: &str = " h/l cursor · ^h/^l faster · H/L page · t trigger · x/X marker A/B · [/] go to it · f clock MHz · j/k signal · W why it has it (in the code) · y copy the value · / find a value · n/N next match / change · +/- zoom · r/R radix (signal/all) · o open bus · p paths · s 1-bit style · g spacing · c clock · w save .vcd";
 
 fn bold(c: Color) -> Style {
     Style::new().fg(c).add_modifier(Modifier::BOLD)

@@ -169,6 +169,7 @@ Everything here is also in blox: `␣?` (`:keys`) lists it, searchable, and Ente
 | `␣vv` | show / hide them |
 | `␣vn` | the next change of the signal here (]v; ]c: of anything here) |
 | `␣vp` | the previous one ([v; [c: of anything here) |
+| `␣vw` | why is it this? the assignment that gave the signal here its value, and what that comes from |
 | `␣vi` | which instance, which turn of a generate |
 | `␣vs` | the signal here in the waveform |
 
@@ -378,6 +379,7 @@ Everything here is also in blox: `␣?` (`:keys`) lists it, searchable, and Ente
 | `:test` | the project's test command |
 | `:testbench` | a testbench of the entity here, in sim/ (made, or opened if there is one) |
 | `:values [on\|off\|next\|previous\|show\|instance]` | the values of the waveform next to the code · the signal's next / previous change · it in the waveform · which instance |
+| `:why` | the assignment that gave the signal here its value at the waveform's cursor, and what that comes from |
 | `:simulate [testbench] [time]` | GHDL or NVC runs the testbench of the entity here (until `10 us` at the latest), then its waveform |
 | `:program [flash\|detect]` | openFPGALoader through the JTAG interface in use |
 | `:board [setup\|action]` | board setup (.blox/board.toml) · the serial interface's addon |

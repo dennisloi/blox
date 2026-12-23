@@ -6,7 +6,7 @@
 //! r  radix of the signal · R  radix of all · s  1-bit style (edges / filled) ·
 //! q Esc  close (kept as it is: `:wave` opens it there again)
 //! c  the sample clock drawn under the ruler · o Enter  open / close a bus
-//! (one row per bit) · p  full paths of the signals (else the shortest
+//! (one row per bit) · W  why it has this value (why.rs) · p  full paths of the signals (else the shortest
 //! unique end) · w  save as .vcd
 //! x X  measuring markers A / B · [ ]  go to them · f  the sample clock's
 //! frequency (else from its name: clk125 → 125 MHz) · ^h ^l  a tenth of a page
@@ -571,6 +571,8 @@ impl App {
                 return;
             }
             KeyCode::Char('w') => return self.save_wave(None, false),
+            // why is it this? in the code
+            KeyCode::Char('W') => return self.why(),
             KeyCode::Char('f') => {
                 let cur = self.wave.as_ref().and_then(|w| w.clk_mhz).map(|f| format!("{f}")).unwrap_or_default();
                 self.prompt_command(&format!("wave freq {cur}"));

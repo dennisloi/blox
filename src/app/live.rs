@@ -16,22 +16,24 @@ pub struct Live {
     /// `␣vv`
     off: bool,
     /// the instance chosen, by unit
-    picked: HashMap<String, String>,
+    pub(super) picked: HashMap<String, String>,
     /// the iterations chosen, by generate
-    turns: HashMap<String, i64>,
+    pub(super) turns: HashMap<String, i64>,
     /// what the notes were made from
     key: u64,
     notes: Notes,
-    seen: Option<Seen>,
+    pub(super) seen: Option<Seen>,
+    /// what was asked before (`:why`), to go back to
+    pub(super) asked: Vec<super::why::Ask>,
 }
 
 /// The unit in the editor, in the waveform.
-struct Seen {
-    unit: String,
-    scope: Scope,
+pub(super) struct Seen {
+    pub unit: String,
+    pub scope: Scope,
     /// the unit the waveform starts from, and the way from there
-    root: String,
-    below: String,
+    pub root: String,
+    pub below: String,
     /// how many instances of it there are, and which one this is
     of: usize,
     nth: usize,
@@ -45,11 +47,11 @@ impl Live {
 
 impl App {
     /// The waveform, open or closed.
-    fn traces(&self) -> Option<&WaveView> {
+    pub(super) fn traces(&self) -> Option<&WaveView> {
         self.wave.as_ref().or(self.wave_kept.as_ref())
     }
 
-    fn traces_mut(&mut self) -> Option<&mut WaveView> {
+    pub(super) fn traces_mut(&mut self) -> Option<&mut WaveView> {
         self.wave.as_mut().or(self.wave_kept.as_mut())
     }
 
@@ -192,7 +194,7 @@ impl App {
     }
 
     /// Without values to work with: said.
-    fn values_missing(&mut self) -> bool {
+    pub(super) fn values_missing(&mut self) -> bool {
         if self.traces().is_none() {
             self.error("no waveform: ␣Bs simulates the entity here, :wave <file> opens one");
             return true;

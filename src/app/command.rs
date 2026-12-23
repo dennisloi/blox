@@ -247,6 +247,7 @@ impl App {
             "testbench" | "tb" => self.testbench(),
             "simulate" | "sim" => self.simulate(arg),
             "values" => self.values_command(arg),
+            "why" => if arg == Some("back") { self.why_back() } else { self.why() },
             "program" => self.program(arg),
             "wave" | "vcd" => self.wave_command(arg),
             "task" => match arg {
