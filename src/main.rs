@@ -15,6 +15,7 @@ mod boardcfg;
 mod check;
 mod clipboard;
 mod clocks;
+mod cross;
 mod compile;
 mod constraints;
 mod cstcheck;

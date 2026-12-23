@@ -16,6 +16,7 @@ pub mod boardview;
 pub mod bufwin;
 mod chains;
 mod command;
+mod crossing;
 mod convert;
 mod cstedit;
 pub mod diagramview;
@@ -339,6 +340,8 @@ pub struct App {
     /// the waveform as it was closed (`q`): `:wave` brings it back
     pub wave_kept: Option<waveview::WaveView>,
     pub states_view: Option<statesview::StatesView>,
+    /// the signals between clocks of (this buffer, as it was then)
+    crossings: std::cell::RefCell<((usize, u64), std::rc::Rc<Vec<(usize, crate::clocks::Crossing)>>)>,
     pub simulation: Option<simulate::Simulation>,
     /// the values next to the code
     pub live: live::Live,
@@ -524,6 +527,7 @@ impl App {
             wave: None,
             wave_kept: None,
             states_view: None,
+            crossings: Default::default(),
             simulation: None,
             live: Default::default(),
             wave_mhz: None,

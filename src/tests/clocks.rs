@@ -139,3 +139,136 @@ fn the_list_of_clocks() {
     let line = app.compiled.map[&app.rows[app.cur.row].id].header as usize;
     assert_eq!(app.compiled.lines[line].trim(), "if (a_s = '1') then");
 }
+
+/// The app on `unit(statements)`, the cursor on the row that has `at`.
+fn on_row(statements: &str, at: &str) -> App {
+    let mut app = fresh();
+    let text = unit(statements);
+    app.doc.root = crate::import::import(&text);
+    app.file = Some("/x/top.vhd".into());
+    app.ws.set_live(Path::new("/x/bit_sync.vhd"), SYNC);
+    app.force_refresh();
+    key(&mut app, KeyCode::Esc);
+    let _ = app.ws.index();
+    let row = app.rows.iter().position(|r| app.compiled.map.get(&r.id).is_some_and(|m| app.compiled.lines[m.header as usize].trim().starts_with(at)));
+    app.cur.row = row.unwrap_or_else(|| panic!("no {at}\n{}", app.compiled.text));
+    app
+}
+
+/// The actions of the row, and the text after the one that has `what`.
+fn crossed(statements: &str, at: &str, what: &str) -> (Vec<String>, String) {
+    let mut app = on_row(statements, at);
+    let all: Vec<String> = app.code_actions().iter().filter(|i| i.tag == Some("CLOCKS")).map(|i| format!("{} · {}", i.label, i.detail.split(" · ").next().unwrap())).collect();
+    typ(&mut app, " ca");
+    let k = app.picker.as_ref().and_then(|p| p.items.iter().position(|i| i.label.contains(what))).unwrap_or_else(|| panic!("{all:?}"));
+    (0..k).for_each(|_| key(&mut app, KeyCode::Down));
+    key(&mut app, KeyCode::Enter);
+    (all, app.compiled.text.clone())
+}
+
+/// What is left to cross in a text of `unit`, without its safe ones.
+fn left(text: &str) -> Vec<String> {
+    let mut app = fresh();
+    app.doc.root = crate::import::import(text);
+    app.file = Some("/x/top.vhd".into());
+    app.force_refresh();
+    let i = app.doc.root.iter().position(|n| n.tpl().is_some_and(|t| t.id == "architecture")).unwrap();
+    crate::clocks::of(&app.doc, i, app.ws.index_now(), &|_| None).crossings.iter().map(|x| format!("{:?} {}", x.how, x.signal)).collect()
+}
+
+#[test]
+fn a_level_and_pulses() {
+    let read = on_b("if a_s = '1' then\nb_s <= d_i;\nend if;\nsync_s(0) <= not a_s;");
+    let (all, text) = crossed(&read, "if (a_s", "registers");
+    assert_eq!(all, ["a_s through two registers · clk_a → clk_b", "a_s as pulses · clk_a → clk_b"]);
+    assert!(text.contains("  signal a_s      : std_logic;\n  signal a_meta_s : std_logic;\n  signal a_sync_s : std_logic;\n"), "{text}");
+    assert!(text.contains("      a_meta_s <= a_s;\n      a_sync_s <= a_meta_s;\n"), "{text}");
+    // all of its reads there, and nothing else
+    assert!(text.contains("if (a_sync_s = '1') then") && text.contains("sync_s(0) <= not a_sync_s;") && text.contains("a_s   <= d_i;"), "{text}");
+    assert_eq!(left(&text), ["Register a_s"]);
+    let (_, text) = crossed(&read, "sync_s(0)", "pulses");
+    assert!(text.contains("a_shift_s <= a_shift_s(1 downto 0) & a_toggle_s;") && text.contains("a_pulse_s <= a_shift_s(2) xor a_shift_s(1);"), "{text}");
+    assert_eq!(left(&text), ["Register a_toggle_s"]);
+    // one register, and logic behind it
+    let once = on_b("b_s <= a_s;\nsync_s(0) <= not b_s;");
+    assert_eq!(crossings(&once), ["Once a_s: clk_a -> clk_b by p_b"]);
+    assert_eq!(left(&crossed(&once, "b_s", "registers").1), ["Register a_s"]);
+}
+
+#[test]
+fn logic_gets_a_register_first() {
+    let read = on_b("b_s <= not comb_s;");
+    let (_, text) = crossed(&format!("  comb_s <= a_s and not a_s;\n{read}"), "b_s", "registers");
+    assert!(text.contains("comb_reg_s <= comb_s;") && text.contains("comb_meta_s <= comb_reg_s;"), "{text}");
+    assert_eq!(left(&text), ["Register comb_reg_s"]);
+    // of both clocks: nothing makes that one safe
+    let app = on_row(&format!("  comb_s <= a_s and b_s;\n{read}"), "b_s <=");
+    assert!(app.code_actions().iter().all(|i| i.tag != Some("CLOCKS")));
+}
+
+#[test]
+fn a_bus_whole_or_a_counter_in_gray_code() {
+    let (all, text) = crossed(&on_b("bus_b_s <= bus_s;"), "bus_b_s", "handshake");
+    assert_eq!(all, ["bus_s through a handshake · clk_a → clk_b"]);
+    // the bus it holds is read when the request is there
+    assert_eq!(left(&text), ["Register bus_req_s", "Register bus_ack_s", "Held bus_hold_s"]);
+    // where it is declared: in a generate, with its clock's name there
+    let count = |step: &str| format!("  g : for i in 0 to 1 generate\n    signal cnt_s, cnt_b_s : unsigned(3 downto 0);\n  begin\n    p_c : process (clk_a) is\n    begin\n      if rising_edge(clk_a) then\n        if rst_i = '1' then\n          cnt_s <= (others => '0');\n        else\n          cnt_s <= cnt_s + {step};\n        end if;\n      end if;\n    end process p_c;\n{}  end generate g;\n", on_b("cnt_b_s <= cnt_s;").replace("rising", "falling"));
+    let (all, text) = crossed(&count("1"), "cnt_b_s", "gray");
+    assert_eq!(all, ["cnt_s in gray code · clk_a → clk_b", "cnt_s through a handshake · clk_a → clk_b"]);
+    assert!(text.contains("    signal cnt_s           : unsigned(3 downto 0);\n    signal cnt_gray_s      : unsigned(3 downto 0) := (others => '0');"), "{text}");
+    assert!(text.contains("      if (rising_edge(clk_a)) then\n        cnt_gray_s <= cnt_s xor shift_right(cnt_s, 1);") && text.contains("      if (falling_edge(clk_b)) then\n        cnt_gray_meta_s <= cnt_gray_s;"), "{text}");
+    assert_eq!(left(&text), ["Gray cnt_gray_s"]);
+    // not when it goes by more
+    let app = on_row(&count("3"), "cnt_b_s <=");
+    assert!(app.code_actions().iter().all(|i| !i.label.contains("gray")));
+}
+
+#[test]
+fn a_bus_that_crosses_bit_by_bit_is_said() {
+    let said = |statements: &str| {
+        let app = on_row(statements, "p_b");
+        crate::clocks::check(&app.doc, &app.compiled, app.ws.index_now()).iter().map(|d| format!("{}: {}", app.compiled.lines[d.line as usize].trim(), d.msg)).collect::<Vec<_>>()
+    };
+    assert_eq!(said(&on_b("bus_b_s <= bus_s;")), ["bus_b_s <= bus_s;: bus_s comes from clk_a bit by bit: with clk_b its bits may arrive apart (␣ca)"]);
+    // taken when a flag that crossed is there
+    assert!(said(&on_b("sync_s <= sync_s(0) & a_s;\nif sync_s(1) = '1' then\nbus_b_s <= bus_s;\nend if;")).is_empty());
+    // also through a synchroniser that is not looked into
+    assert!(said(&format!("  u_sync : entity work.bit_sync port map (clk_i => clk_b, input_i => a_s, output_o => b_s);\n{}", on_b("if b_s = '1' then\nbus_b_s <= bus_s;\nend if;"))).is_empty());
+    assert!(said(&format!("  (b_s, comb_s) <= sync_s;\n{}", on_b("sync_s <= sync_s(0) & a_s;\nif b_s = '1' then\nbus_b_s <= bus_s;\nend if;"))).is_empty());
+    // nor when it is not known where the flag comes from
+    assert!(said(&on_b("if d_i = '1' then\nbus_b_s <= bus_s;\nend if;")).is_empty());
+    // (a flag of its own says nothing)
+    assert_eq!(said(&on_b("b_s <= not b_s;\nif b_s = '1' then\nbus_b_s <= bus_s;\nend if;")).len(), 1);
+}
+
+/// All four ways put in with the app, and a run of them in a simulator.
+#[test]
+fn what_is_put_in_works() {
+    if crate::tasks::program("ghdl").is_none() {
+        return;
+    }
+    let d = data("crossed");
+    std::fs::write(d.join("xing.vhd"), include_str!("data/xing.vhd")).unwrap();
+    std::fs::write(d.join("xing_tb.vhd"), include_str!("data/xing_tb.vhd")).unwrap();
+    let mut app = App::new(Some(d.join("xing.vhd").display().to_string()));
+    for (at, what) in [("lvl_b_s", "two registers"), ("if (go_s", "pulses"), ("bus_b_s", "handshake"), ("cnt_b_s", "gray")] {
+        let row = app.rows.iter().position(|r| app.compiled.map.get(&r.id).is_some_and(|m| app.compiled.lines[m.header as usize].trim().starts_with(at)));
+        app.cur.row = row.unwrap_or_else(|| panic!("no {at}\n{}", app.compiled.text));
+        typ(&mut app, " ca");
+        let k = app.picker.as_ref().unwrap().items.iter().position(|i| i.label.contains(what)).unwrap_or_else(|| panic!("{what}"));
+        (0..k).for_each(|_| key(&mut app, KeyCode::Down));
+        key(&mut app, KeyCode::Enter);
+    }
+    cmd(&mut app, "w");
+    let ghdl = |args: &[&str]| {
+        let o = std::process::Command::new(crate::tasks::program("ghdl").unwrap()).args(args).current_dir(&d).output().unwrap();
+        (o.status.success(), format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr)))
+    };
+    for f in ["xing.vhd", "xing_tb.vhd"] {
+        let (ok, said) = ghdl(&["-a", "--std=08", f]);
+        assert!(ok, "{said}\n{}", app.compiled.text);
+    }
+    let (ok, said) = ghdl(&["--elab-run", "--std=08", "xing_tb"]);
+    assert!(ok && said.contains("all of it arrived"), "{said}\n{}", app.compiled.text);
+}

@@ -46,13 +46,7 @@
   state is known.
 * **Clocks**: `␣gc` (`:clocks`) lists the clocks of the architecture, what
   each of them runs, and the signals that go from what one clocks to what
-  another one does: `DIRECT` used as they are (or in more than one place),
-  `BUS` several bits into registers of their own (they may arrive apart),
-  the others into one register first, there or in the entity of an instance
-  (a synchronizer). An instance with one clock connected counts as run by
-  it, one with several is left out (a FIFO, a module made for it). It is a
-  list to go through, not an error: blox does not know which clocks belong
-  together, or which signals hardly ever change.
+  another one does ([below](#from-one-clock-to-another)).
 * **Go to** (vhdl_lang, across the whole project; files open as needed):
   **`gd`** the declaration of the name under the cursor (a signal, a port, a
   type, the entity of an instance, a formal in a port map…); **`gr`** every
@@ -69,3 +63,38 @@
   `.blox/project.toml`, and when vhdl_lang crashes on some
   text (once: when it crashes again within a minute it stays off until
   `:lsp`; the editor goes on without it).
+
+## From one clock to another
+
+`␣gc` lists the signals that are read by another clock than their own, and
+how:
+
+| | |
+|---|---|
+| `DIRECT` | used as it is, or in more than one place |
+| `BUS` | several bits into registers of their own: they may arrive apart |
+| `ONCE` | into one register, and logic uses that: a second lets it settle |
+| (none) | into a register first, there or in the entity of an instance; a gray code; or read only when a flag that crossed before it says so |
+
+An instance with one clock connected counts as run by it, one with several is
+left out (a FIFO, a module made for it). It is a list to go through, not an
+error: blox does not know which clocks belong together, or which signals
+hardly ever change. Only a `BUS` is a warning in the code too, unless what
+it is taken with is of no known clock.
+
+`␣ca` where such a signal is read, or on its declaration, puts a safe way in:
+the signals, the processes, and every read of it by that clock changed to
+what comes out. `u` undoes it in one step.
+
+| | for | |
+|---|---|---|
+| **two registers** | one bit | a level; a change shorter than a period of the other clock may be missed |
+| **as pulses** | one bit | each clock it is on is one there, also into a slower clock, as long as they are two of its periods apart |
+| **a handshake** | anything else: buses, records, numbers | whole values, always the latest one; those in between are skipped |
+| **gray code** | an `unsigned` that only counts by one | one bit changes for each step |
+
+A signal that is logic (`comb_s <= a_s and b_s`) gets a register of its own
+clock before it leaves; one whose logic is of both clocks has no safe way:
+its inputs have to cross. The registers start from their initial values,
+there is no reset; the edges are those the processes there use. A constraint
+for the paths in between (a false path, a maximum delay) is left to you.

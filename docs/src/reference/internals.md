@@ -26,7 +26,7 @@ each; `src/app/` what the keys and commands do; `src/ui/` how it is drawn;
 | `diagram/` | The block diagram, from the index; `states.rs` in it draws a state machine. |
 | `widths.rs` | The widths that do not fit in the open file and the choices a `case` misses, as diagnostics, and the width shown at the end of the row. |
 | `drivers.rs` | Signals with two drivers or none, latches, as diagnostics. |
-| `clocks.rs` | The clocks of an architecture and the signals between them. |
+| `clocks.rs`, `cross.rs` | The clocks of an architecture and the signals between them; the safe ways to put in. |
 | `signature.rs` | The parameters of functions and procedures, for the argument being typed. |
 | `fsm.rs` | State machines: their states and transitions. |
 | `lint.rs`, `check.rs` | `blox --lint` and `blox --check`. |
@@ -56,7 +56,7 @@ each; `src/app/` what the keys and commands do; `src/ui/` how it is drawn;
 | `operate.rs` | Normal mode on operators and operands. |
 | `files.rs`, `disk.rs`, `bufwin.rs`, `explorer.rs` | Reading and writing, files changed on disk, buffers and windows, the file tree. |
 | `diags.rs`, `ide.rs`, `run.rs` | Answers of the analysis, project actions, tasks and the log. |
-| `convert.rs`, `chains.rs`, `states.rs` | What `␣ca` offers: other forms of a statement, `if` ↔ `case`, resets; and the state machines and clocks shown. |
+| `convert.rs`, `chains.rs`, `states.rs`, `crossing.rs` | What `␣ca` offers: other forms of a statement, `if` ↔ `case`, resets; and the state machines and clocks shown. |
 | `live.rs`, `why.rs` | The values next to the code, and moving through them; from a value to where it came from. |
 | `testbench.rs`, `simulate.rs` | A testbench of an entity; running it and opening its waveform. |
 | `program.rs` | Programming a card, and the question before it. |

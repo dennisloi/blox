@@ -24,6 +24,8 @@ pub enum Edit {
     AddReset { path: Path, body: usize, values: Vec<(String, String)> },
     /// A `when` for each of `choices` in the case at `path`.
     AddChoices { path: Path, choices: Vec<String> },
+    /// A signal another clock reads: a safe way there.
+    Cross(Box<crate::cross::Plan>),
     /// A port map line: connect it to a new signal / constant `name`.
     Connect { path: Path, kind: &'static str, name: String, ty: String, value: String },
 }

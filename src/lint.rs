@@ -86,6 +86,7 @@ fn lint(path: &Path, ws: &mut Workspace) -> Option<(Option<String>, Vec<Diag>)> 
 pub(crate) fn checks(doc: &Doc, compiled: &Compiled, idx: &Index) -> Vec<Diag> {
     let mut out = crate::widths::check(doc, compiled, idx);
     out.extend(crate::drivers::check(doc, compiled, idx));
+    out.extend(crate::clocks::check(doc, compiled, idx));
     for m in crate::fsm::machines(doc, idx) {
         let dead = m.never_entered();
         let Some(nl) = compiled.map.get(&m.declared).filter(|_| !dead.is_empty()) else { continue };

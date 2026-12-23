@@ -183,7 +183,7 @@ impl App {
         let node = self.doc.node(&row.path);
         let (Some(t), NodeKind::Block(b)) = (node.tpl(), &node.kind) else { return Vec::new() };
         let types = self.symbol_types();
-        let mut out = Vec::new();
+        let mut out = self.cross_actions(&row.path);
         let set = |field: usize, text: String, detail: &str| PickItem {
             label: text.clone(),
             detail: detail.to_string(),
@@ -384,6 +384,7 @@ impl App {
                 self.changed();
                 self.info("signal is unsigned now: arithmetic needs no conversion (␣ca on other rows for the rest)");
             }
+            Edit::Cross(plan) => self.cross(&plan),
             Edit::UnsignedShadow { name } => self.unsigned_shadow(&name),
         }
     }

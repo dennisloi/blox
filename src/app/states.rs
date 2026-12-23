@@ -111,7 +111,10 @@ impl App {
                 let (tag, how) = match x.how {
                     How::Direct => (Some("DIRECT"), "used as it is"),
                     How::Bus => (Some("BUS"), "into registers, but its bits may arrive apart"),
+                    How::Once => (Some("ONCE"), "into one register only: a second lets it settle"),
                     How::Register => (None, "into a register first"),
+                    How::Gray => (None, "gray code, into registers"),
+                    How::Held => (None, "taken when a signal that crossed says so"),
                 };
                 PickItem { label: format!("{}: {} → {}", x.signal, x.from, x.to), detail: format!("{how} · {}", x.by), tag, act: PickAct::Jump(x.row, RowKind::Header) }
             })
