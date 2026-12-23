@@ -156,11 +156,21 @@ Everything here is also in blox: `␣?` (`:keys`) lists it, searchable, and Ente
 | `␣Ba` | board addon: its actions (the serial interface in use) |
 | `␣Bi` | board interfaces: JTAG, serial (.blox/board.toml) |
 | `␣Bc` | clean |
-| `␣Bw` | the waveform closed last, or a .vcd |
+| `␣Bw` | the waveform closed last, or a .vcd, .ghw, .fst |
 | `␣Bk` | stop the running task |
 | `␣Bv` | show / hide the log |
 | `␣By` | copy the log |
 | `␣BB` | tasks… |
+
+### `␣v` values (of the waveform, next to the code)
+
+| keys | does |
+|---|---|
+| `␣vv` | show / hide them |
+| `␣vn` | the next change of the signal here (]v; ]c: of anything here) |
+| `␣vp` | the previous one ([v; [c: of anything here) |
+| `␣vi` | which instance, which turn of a generate |
+| `␣vs` | the signal here in the waveform |
 
 ### `␣G` git
 
@@ -367,12 +377,13 @@ Everything here is also in blox: `␣?` (`:keys`) lists it, searchable, and Ente
 | `:build [program]` | the project's build command · then program |
 | `:test` | the project's test command |
 | `:testbench` | a testbench of the entity here, in sim/ (made, or opened if there is one) |
+| `:values [on\|off\|next\|previous\|show\|instance]` | the values of the waveform next to the code · the signal's next / previous change · it in the waveform · which instance |
 | `:simulate [testbench] [time]` | GHDL or NVC runs the testbench of the entity here (until `10 us` at the latest), then its waveform |
 | `:program [flash\|detect]` | openFPGALoader through the JTAG interface in use |
 | `:board [setup\|action]` | board setup (.blox/board.toml) · the serial interface's addon |
 | `:tasks / task <name>` | everything that can run · a command of the project (.blox/project.toml, [tasks]) |
 | `:clean` | the project's clean command |
-| `:wave [<file.vcd>\|save [path]\|freq <MHz>]` | a waveform: the last one · this file · save it · its sample clock |
+| `:wave [<file>\|save [path]\|freq <MHz>]` | a waveform: the last one · this file · save it · its sample clock |
 | `:log [focus\|copy\|N]` | the task log |
 | `:theme [light\|dark]` | the colours: dark, or light (experimental); alone: the other one, kept in ~/.config/blox/theme |
 | `:stop` | stop the running task |

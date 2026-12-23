@@ -74,10 +74,17 @@ fn draw_frame(f: &mut Frame, w: &WaveView, running: Option<&str>, keys: &str, ar
         (None, Some(trig)) => format!(" sample {} / {n} · {:+} from the trigger · t={t} · seg {seg} ", w.cursor, w.cursor as i64 - trig as i64),
         (None, None) => format!(" sample {} / {n} · t={t} ", w.cursor),
     };
+    // (of a long path its end, before it covers where the cursor is)
+    let room = (area.width as usize).saturating_sub(pos.chars().count() + 7);
+    let mut note = w.data.note.clone();
+    let long = note.chars().count();
+    if long > room {
+        note = format!("…{}", note.chars().skip(long - room.saturating_sub(1).min(long)).collect::<String>());
+    }
     let block = Block::bordered()
         .border_type(BorderType::Rounded)
         .border_style(Style::new().fg(MAGENTA))
-        .title(Span::styled(format!(" ∿ {} ", w.data.note), bold(MAGENTA)))
+        .title(Span::styled(format!(" ∿ {note} "), bold(MAGENTA)))
         .title(Line::from(Span::styled(pos, Style::new().fg(FG))).right_aligned())
         .title_bottom(hint_bar(keys, area.width));
     let inner = block.inner(area);

@@ -262,6 +262,10 @@ impl App {
                 ("[", KeyCode::Char('d')) => self.jump_diag(false),
                 ("]", KeyCode::Char('t')) => self.next_todo(true),
                 ("[", KeyCode::Char('t')) => self.next_todo(false),
+                ("]", KeyCode::Char('v')) => self.step_values(true, n, false),
+                ("[", KeyCode::Char('v')) => self.step_values(false, n, false),
+                ("]", KeyCode::Char('c')) => self.step_values(true, n, true),
+                ("[", KeyCode::Char('c')) => self.step_values(false, n, true),
                 ("]", KeyCode::Char(']')) => self.next_section(true),
                 ("[", KeyCode::Char('[')) => self.next_section(false),
                 _ => {}

@@ -56,3 +56,40 @@ it is. An existing file is kept: `:wave save! <path>` replaces it.
 A signal that is an enumeration in the VHDL shows its literals, and an
 integer its value in decimal, when the names in the file are those of the
 design (its top, or its testbench, first).
+
+## Values next to the code
+
+While there is a waveform, open or closed with `q`, the code shows what
+everything is at its cursor:
+
+```text
+│ │ ├     else   ✓
+│ │ │ ╭ case state_s is   = RUN
+│ │ │ │ ╭ when RUN =>   ✓
+│ │ │ │ │ ▪ cnt_s <= cnt_s + 1;   = 3 → 4
+│ │ │ │ │ ╭ if ( cnt_s = LAST ) then   ✗ cnt_s 3
+```
+
+* A declaration, an assignment and a port map line show the value of the
+  signal, in the radix it has in the waveform; a record that of its elements.
+* `✓` and `✗` tell whether a condition holds, with the values it depends on;
+  in a `case`, which `when` is taken. `?`: the condition needs something the
+  waveform does not have (a variable, a signal that was not captured).
+* In a register, `3 → 4` is the value now and the one the next edge brings.
+* Rows in a branch that is not taken show nothing, but the one the cursor is
+  on.
+
+| keys | |
+|---|---|
+| `]v` `[v` (`␣vn` `␣vp`) | the next / previous change of the signal under the cursor; `3]v`: the third |
+| `]c` `[c` | the same of anything in this file but the clocks |
+| `␣vs` | the signal under the cursor, selected in the waveform |
+| `␣vi` | which instance of the entity, which turn of a `for … generate` |
+| `␣vv` (`:values`) | hides them, shows them again |
+
+The time and the instance are in the status line (`◷ 75 ns · blinky_tb/dut`).
+With several instances it is the one of the signal selected in the waveform,
+until `␣vi` chooses another; its generics are those it is given there.
+
+They are the values of the waveform with the code as it is *now*: after a
+change to the code, `␣Bs` runs it again and stays at the same time.

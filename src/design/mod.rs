@@ -12,8 +12,8 @@ mod scan;
 mod tree;
 mod width;
 
-pub use eval::{eval, groups, range_of, shape_of, split_type, truth, Env, Names};
-pub use width::{conflicts, elements_of, literals, literals_of, parts_of, width_of, width_of_type, Width};
+pub use eval::{eval, groups, range_of, shape_of, split_type, truth, Env, Names, Range};
+pub use width::{base_of, conflicts, elements_of, literals, literals_of, parts_of, width_of, width_of_type, Width};
 pub use index::{Index, Row, Turn};
 // (for addons)
 #[cfg_attr(not(blox_addon), allow(unused_imports))]

@@ -111,7 +111,7 @@ impl Env {
     }
 
     /// The value of a constant or a generic, and what it is read with.
-    pub(super) fn value_at(&self, name: &str) -> Option<(String, Env)> {
+    pub fn value_at(&self, name: &str) -> Option<(String, Env)> {
         self.find(|n| n.values.get(name)).map(|(v, there)| (v.text.clone(), v.env.clone().unwrap_or(there)))
     }
 
@@ -148,7 +148,7 @@ impl Range {
     fn at(&self, pos: i64) -> i64 {
         if self.down { self.left - pos } else { self.left + pos }
     }
-    fn pos(&self, i: i64) -> Option<usize> {
+    pub fn pos(&self, i: i64) -> Option<usize> {
         let p = if self.down { self.left - i } else { i - self.left };
         (p >= 0 && (p as usize) < self.len()).then_some(p as usize)
     }

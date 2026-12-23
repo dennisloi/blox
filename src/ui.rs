@@ -59,6 +59,7 @@ pub fn draw(f: &mut Frame, app: &mut App) {
     let area = f.area();
     app.screen_size = (area.width, area.height);
     app.sync_views();
+    app.update_live();
     if area.width < MIN_SIZE.0 || area.height < MIN_SIZE.1 {
         // nothing to click on
         app.click = Default::default();
@@ -290,6 +291,9 @@ fn draw_status(f: &mut Frame, app: &App, area: Rect) {
             FieldKind::Text => "text",
         };
         right.push(format!("‹{}› {kind}  ", fd.name), Style::new().fg(COMMENT));
+    }
+    if let Some(t) = app.live_status() {
+        right.push(format!("◷ {t}  "), Style::new().fg(CYAN));
     }
     if let Some(t) = app.task_status() {
         let c = if t.starts_with('✓') { GREEN } else if t.starts_with('✗') { RED } else { CYAN };

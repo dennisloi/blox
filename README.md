@@ -60,6 +60,7 @@ them.
 | **Project** | files and instance tree, go to declaration and references, search and rename, git |
 | **Build** | the project's own build and test commands in the background, their messages linked to the source; testbenches written for an entity |
 | **Simulation** | one key finds the testbench of an entity, compiles what it needs with GHDL or NVC, runs it and opens the waveform; VUnit too |
+| **Values in the code** | next to each row what it is at the waveform's cursor: which branch is taken, which state, what the next edge brings |
 | **Waveform** | VCD, GHW and FST in the terminal: buses, records, states by name, markers that measure |
 | **Board** | programming over JTAG with openFPGALoader, a board's own tool |
 

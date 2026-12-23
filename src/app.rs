@@ -51,6 +51,7 @@ pub mod replace;
 pub mod report;
 pub mod run;
 pub mod search;
+pub mod live;
 pub mod simulate;
 pub mod sources;
 mod states;
@@ -336,6 +337,8 @@ pub struct App {
     /// the waveform as it was closed (`q`): `:wave` brings it back
     pub wave_kept: Option<waveview::WaveView>,
     pub simulation: Option<simulate::Simulation>,
+    /// the values next to the code
+    pub live: live::Live,
     /// the sample clock's frequency set by hand (`:wave freq`); None: from
     /// the clock's name
     pub wave_mhz: Option<f64>,
@@ -518,6 +521,7 @@ impl App {
             wave: None,
             wave_kept: None,
             simulation: None,
+            live: Default::default(),
             wave_mhz: None,
             sources: None,
             git: None,

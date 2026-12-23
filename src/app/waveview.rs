@@ -11,7 +11,7 @@
 //! x X  measuring markers A / B · [ ]  go to them · f  the sample clock's
 //! frequency (else from its name: clk125 → 125 MHz) · ^h ^l  a tenth of a page
 //!
-//! `:wave <file.vcd>` opens one; an addon that captures (addon.rs) shows its
+//! `:wave <file>` opens one; an addon that captures (addon.rs) shows its
 //! samples here too, and has keys of its own.
 
 use super::line::{LineEdit, LineKey};
@@ -498,8 +498,9 @@ impl App {
                 return;
             }
         }
-        // its own file: every bit, the names as they came
-        let r = match &src {
+        // its own file: every bit, the names as they came (another format is
+        // written anew)
+        let r = match src.as_ref().filter(|s| s.extension() == f.extension()) {
             Some(s) => std::fs::copy(s, &f).map(|_| ()).map_err(|e| format!("{}: {e}", f.display())),
             None => crate::wave::write_vcd(&raw, &f),
         };

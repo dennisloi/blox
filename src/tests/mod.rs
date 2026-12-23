@@ -23,6 +23,7 @@ mod files;
 mod fsm;
 mod git;
 mod lines;
+mod live;
 mod mouse;
 mod operators;
 mod project;

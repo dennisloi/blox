@@ -4,7 +4,7 @@
 //!
 //! What cannot be worked out is None, and nothing is said about it.
 
-use super::eval::{closing, direction, eval, groups, range_of, range_of_name, split_type, Env, BITS, VECTORS};
+use super::eval::{closing, direction, eval, groups, range_of, range_of_name, split_type, Env, Range, BITS, VECTORS};
 use crate::expr::{self, Expr, Kind, Level};
 
 /// What a vector is, for the operators that depend on it.
@@ -151,6 +151,20 @@ fn object_ty(text: &str, env: &Env) -> Option<Ty> {
         }
     }
     Some(ty)
+}
+
+/// The type an object is made of (`unsigned`, `std_logic`, `integer`; `enum`,
+/// `record`, `array`), and the range of a vector's index.
+pub fn base_of(object: &str, env: &Env) -> Option<(String, Option<Range>)> {
+    let b = object_ty(object, env)?.base()?;
+    let (name, rest) = split_type(&b.text);
+    let name = match name.as_str() {
+        "" => "enum".to_string(),
+        "range" => "integer".into(),
+        _ => name,
+    };
+    let range = groups(&rest).first().filter(|_| VECTORS.contains(&name.as_str())).and_then(|g| range_of(g, &b.env)).or_else(|| range_of_name(object, env, 0));
+    Some((name.clone(), range.filter(|_| VECTORS.contains(&name.as_str()))))
 }
 
 /// The elements of the record an object is, with their types: `packet_s`,

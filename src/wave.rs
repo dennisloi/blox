@@ -83,6 +83,21 @@ impl Val {
         }
     }
 
+    /// In `radix` (2, 10, 16), of so many bits.
+    pub fn show(&self, width: usize, radix: u32) -> String {
+        let v = match self {
+            Val::Text(t) => return if radix == 2 { t.to_string() } else { hex_of_logic(t).unwrap_or_else(|| t.to_string()) },
+            Val::Int(n) if radix == 10 || *n < 0 => return n.to_string(),
+            Val::Int(n) => *n as u128,
+            Val::Bits(v) => *v,
+        };
+        match radix {
+            2 => format!("{v:0w$b}", w = width.min(128)),
+            10 => v.to_string(),
+            _ => format!("{v:0d$x}", d = width.div_ceil(4).clamp(1, 32)),
+        }
+    }
+
     /// One of its bits (0 the rightmost).
     pub fn bit(&self, b: usize) -> Val {
         match self {
@@ -209,25 +224,11 @@ impl WaveData {
 
     /// A value of signal `i` in `radix` (2, 10, 16).
     pub fn fmt(&self, i: usize, v: &Val, radix: u32) -> String {
-        let w = self.signals.get(i).map(|s| s.1).unwrap_or(1);
-        let v = match v {
-            Val::Text(t) => return if radix == 2 { t.to_string() } else { hex_of_logic(t).unwrap_or_else(|| t.to_string()) },
-            Val::Int(n) if radix == 10 || *n < 0 => return n.to_string(),
-            Val::Int(n) => *n as u128,
-            Val::Bits(v) => *v,
-        };
         // an enumeration: the literal
-        if let Some(l) = self.signals.get(i).and_then(|s| self.enums.get(&s.0)) {
+        if let (Some(l), Some(v)) = (self.signals.get(i).and_then(|s| self.enums.get(&s.0)), v.bits()) {
             return l.get(v as usize).cloned().unwrap_or_else(|| format!("?{v}"));
         }
-        match radix {
-            2 => format!("{:0w$b}", v, w = w.min(128)),
-            10 => v.to_string(),
-            _ => {
-                let digits = w.div_ceil(4).max(1);
-                format!("{:0d$x}", v, d = digits.min(32))
-            }
-        }
+        v.show(self.signals.get(i).map_or(1, |s| s.1), radix)
     }
 
     /// The time of sample `k` of a simulation.

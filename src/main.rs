@@ -32,6 +32,7 @@ mod highlight;
 mod import;
 mod lang;
 mod lint;
+mod live;
 mod order;
 mod project;
 mod scan;

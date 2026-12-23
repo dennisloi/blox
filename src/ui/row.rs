@@ -1019,10 +1019,30 @@ impl<'a> RowDraw<'a> {
         }
     }
 
+    /// What it is at the waveform's cursor.
+    fn values(&mut self) {
+        use crate::live::notes::Is;
+        let Some(n) = self.p.app.live.note(self.node.id, self.row.kind).filter(|n| !n.quiet || self.is_cur) else { return };
+        // (of the lines before a body the last: `if (rst = '1') then`)
+        if self.p.vw.rows.get(self.ri + 1).is_some_and(|r| (r.id, r.kind) == (self.row.id, self.row.kind)) {
+            return;
+        }
+        let (sign, c) = match n.is {
+            Is::Value => ("", CYAN),
+            Is::Yes => ("✓ ", GREEN),
+            Is::No => ("✗ ", RED),
+            Is::Unknown => ("? ", COMMENT_LIGHT),
+        };
+        let c = if n.quiet { COMMENT } else { c };
+        self.lb.push(format!("   {sign}"), Style::new().fg(c));
+        self.lb.push(n.text.clone(), Style::new().fg(if n.is == Is::Value { dim(c, 0.15) } else { dim(FG_DARK, 0.25) }));
+    }
+
     /// What is said about the row at its end: an addon's marks, the port it
     /// connects, its first diagnostic.
     fn notes(&mut self) {
         let (app, vw, id) = (self.p.app, self.p.vw, self.node.id);
+        self.values();
         if self.row.kind == RowKind::Header && vw.focused {
             for (m, c) in crate::addon::marks(&app.addon, id).into_iter().chain(crate::addons::all().flat_map(|a| a.marks(app, id))) {
                 self.lb.push(format!("  {m}"), Style::new().fg(c));

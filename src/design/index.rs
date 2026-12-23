@@ -336,6 +336,13 @@ impl Index {
         Ok(at)
     }
 
+    /// What the unit at `path` below `top` sees, its generics as they are
+    /// there.
+    pub fn env_at(&self, top: &str, path: &str) -> Option<Env> {
+        let comps: Vec<&str> = path.split('/').filter(|c| !c.is_empty()).collect();
+        self.place(top, &comps).ok().map(|p| p.env)
+    }
+
     /// Resolve a net name used in a constraint: `inst/sub/sig[3]`.
     pub fn resolve(&self, top: &str, name: &str) -> Result<Net, String> {
         let comps: Vec<&str> = clean(name).split('/').collect();
@@ -520,7 +527,6 @@ impl Index {
     }
 
     /// Instance paths (`a/b`) at which entity `unit` is instantiated under `top`.
-    #[cfg_attr(not(blox_addon), allow(dead_code))]
     pub fn instance_paths(&self, top: &str, unit: &str) -> Vec<String> {
         fn go(idx: &Index, at: &Place, prefix: &str, unit: &str, seen: &mut Vec<String>, out: &mut Vec<String>) {
             if seen.len() > DEEPEST || seen.contains(&at.unit) || out.len() >= MANY {
