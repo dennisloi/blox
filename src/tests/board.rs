@@ -302,3 +302,32 @@ fn a_port_is_set_up_once() {
     app.board_view.as_mut().unwrap().form = None;
     assert!(render(&mut app).contains("(the same port as a)"));
 }
+
+/// An interface on another machine, in a blox without the addon that reaches
+/// it: never the cable that is plugged in here.
+#[test]
+#[cfg(not(blox_addon))]
+fn a_board_on_another_machine_is_not_the_one_here() {
+    let root = fixture("elsewhere");
+    set_board(&root, "jtag_in_use = \"cable\"\nserial_in_use = \"port\"\nremotes = [\"lab-pc\"]\n\n[[jtag]]\nname = \"cable\"\ncable = \"ft2232\"\nhost = \"lab-pc\"\n\n[[serial]]\nname = \"port\"\nport = \"/dev/ttyACM0\"\nhost = \"lab-pc\"\n");
+    let mut app = App::new(Some(root.display().to_string()));
+    let j = app.jtag().expect("in use");
+    assert_eq!(j.host(), "lab-pc");
+    let cmd = crate::app::run::ofl_cmd(&j, "-c ft2232", None);
+    let out = std::process::Command::new("bash").arg("-c").arg(&cmd).output().unwrap();
+    assert!(!out.status.success() && !cmd.contains("openFPGALoader -c"), "{cmd}");
+    assert!(!app.can_ofl(&j));
+    assert!(app.msg.as_ref().is_some_and(|m| m.0.contains("lab-pc is another machine")), "{:?}", app.msg);
+    app.detect("cable");
+    assert!(app.tasks.list.is_empty());
+    let sr = app.ws.project.as_ref().unwrap().board.serial[0].clone();
+    let s = app.board_spec_for(&sr, Path::new("/x/blox-board-demo"), "status", None).unwrap();
+    assert!(s.cmd.contains("exit 1") && !s.cmd.contains("blox-board-demo"), "{}", s.cmd);
+    // kept in the file, and said in the setup
+    app.board_change(|c| c.jtag_in_use.clear(), None);
+    let text = std::fs::read_to_string(root.join(".blox/board.toml")).unwrap();
+    assert!(text.matches("host = \"lab-pc\"").count() == 2 && text.contains("remotes = [\"lab-pc\"]"), "{text}");
+    app.open_board_view();
+    let s = screen(&mut app, 150, 30);
+    assert!(s.contains("this blox has no addon that reaches it"), "{s}");
+}

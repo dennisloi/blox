@@ -97,7 +97,7 @@ pub fn bindings() -> &'static [Binding] {
     static ALL: std::sync::OnceLock<Vec<Binding>> = std::sync::OnceLock::new();
     ALL.get_or_init(|| {
         let mut all = BINDINGS.to_vec();
-        for b in crate::addon::BINDINGS {
+        for b in crate::addon::BINDINGS.iter().chain(crate::addons::all().flat_map(|a| a.bindings())) {
             if let Some(same) = all.iter_mut().find(|a| a.keys == b.keys) {
                 *same = *b;
                 continue;
@@ -245,7 +245,7 @@ pub fn commands() -> &'static [(&'static str, &'static str)] {
     ALL.get_or_init(|| {
         let name = |c: &str| c.split_whitespace().next().unwrap_or("").to_string();
         let mut all = COMMANDS.to_vec();
-        for c in crate::addon::COMMANDS {
+        for c in crate::addon::COMMANDS.iter().chain(crate::addons::all().flat_map(|a| a.commands())) {
             match all.iter_mut().find(|a| name(a.0) == name(c.0)) {
                 Some(same) => *same = *c,
                 None => all.push(*c),

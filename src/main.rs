@@ -7,6 +7,7 @@ mod log;
 mod addon;
 #[cfg(blox_addon)]
 include!(concat!(env!("OUT_DIR"), "/addon_mod.rs"));
+mod addons;
 mod analysis;
 mod app;
 mod board;
@@ -81,7 +82,8 @@ fn main() -> io::Result<()> {
         );
         return Ok(());
     }
-    if let Some(code) = addon::start(arg.as_deref(), &std::env::args().skip(2).collect::<Vec<_>>()) {
+    let rest: Vec<String> = std::env::args().skip(2).collect();
+    if let Some(code) = addons::all().find_map(|a| a.start(arg.as_deref(), &rest)).or_else(|| addon::start(arg.as_deref(), &rest)) {
         std::process::exit(code);
     }
     if arg.as_deref() == Some("--doc-keys") {
@@ -107,7 +109,7 @@ fn main() -> io::Result<()> {
                 let p = project::Project::load(&root);
                 println!("{}\nroot {}", p.summary(), p.root.display());
                 println!("lpf {:?}\nldc {:?}\ntop file {:?}", p.lpf.as_ref().map(|f| p.rel_path(f)), p.ldc.as_ref().map(|f| p.rel_path(f)), p.top_file().map(|f| p.rel_path(&f)));
-                addon::project_lines(&p).iter().for_each(|l| println!("{l}"));
+                addon::project_lines(&p).into_iter().chain(addons::all().flat_map(|a| a.project_lines(&p))).for_each(|l| println!("{l}"));
                 for (n, c) in &p.tasks {
                     println!("task {n}: {c}");
                 }

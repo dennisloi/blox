@@ -526,10 +526,8 @@ impl App {
 
     /// The build as a task: an addon's, else the project's `build` command.
     pub(crate) fn build_spec(&mut self) -> Option<Spec> {
-        match crate::addon::build_spec(self) {
-            Some(s) => s,
-            None => self.task_spec("build"),
-        }
+        let own = crate::addon::build_spec(self).or_else(|| crate::addons::all().find_map(|a| a.build_spec(self)));
+        own.unwrap_or_else(|| self.task_spec("build"))
     }
 
     /// One of the project's commands (`.blox/project.toml`, `[tasks]`).
@@ -602,7 +600,7 @@ impl App {
             cmd.push(' ');
             cmd.push_str(a);
         }
-        let cmd = crate::addon::relay(&sr, cmd)?;
+        let cmd = relay(&sr, cmd)?;
         let mut s = self.spec(&format!("{} {action}", sr.name), Kind::Program, cmd)?;
         s.env = crate::board::env(&p, bit.as_deref());
         Some(s)
@@ -709,7 +707,7 @@ impl App {
         if let Some(sr) = p.as_ref().and_then(|p| p.board.serial_in_use()) {
             cmd("board", format!("{}: the actions of its addon ({})", sr.name, crate::boardcfg::machine(sr.host())), "board");
         }
-        let mut items = crate::addon::tasks(self, items);
+        let mut items = crate::addons::all().fold(crate::addon::tasks(self, items), |items, a| a.tasks(self, items));
         for t in self.tasks.list.iter().rev() {
             let st = if t.running { "running".to_string() } else { t.status.map(|c| if c == 0 { "ok".to_string() } else { format!("exit {c}") }).unwrap_or_else(|| "killed".into()) };
             items.push(PickItem { label: format!("log: {}", t.name), detail: format!("{st} · {:.0}s · {} · {}", t.secs, t.summary, t.cmd), tag: Some("LOG"), act: PickAct::Cmd(format!("log {}", t.id)) });
@@ -912,7 +910,27 @@ impl App {
     }
 }
 
-/// openFPGALoader with these arguments (and a local file last).
+/// openFPGALoader with these arguments (and a local file last), on the
+/// machine the cable is on.
 pub(crate) fn ofl_cmd(j: &crate::boardcfg::Jtag, args: &str, file: Option<&Path>) -> String {
-    crate::addon::ofl_cmd(j, args, file).unwrap_or_else(|| format!("openFPGALoader {args}{}", file.map(|f| format!(" {}", q(&f.display().to_string()))).unwrap_or_default()))
+    if !j.host.is_empty() {
+        return crate::addons::reach(&j.host).map_or_else(|e| cannot(&e), |m| m.ofl_cmd(&j.host, args, file));
+    }
+    format!("openFPGALoader {args}{}", file.map(|f| format!(" {}", q(&f.display().to_string()))).unwrap_or_default())
+}
+
+/// The command of a board addon's action through this serial interface. None:
+/// it has no port.
+fn relay(s: &crate::boardcfg::Serial, cmd: String) -> Option<String> {
+    if s.host.is_empty() {
+        return Some(cmd);
+    }
+    let there = |m: &dyn crate::addons::Machines| m.relay(&s.host, &s.port, &s.baud(), &cmd);
+    (!s.port.trim().is_empty()).then(|| crate::addons::reach(&s.host).map_or_else(|e| cannot(&e), there))
+}
+
+/// A command that says why it cannot be done. Never the one for this
+/// machine: another board is plugged in here.
+fn cannot(why: &str) -> String {
+    format!("echo {} >&2; exit 1", q(&format!("blox: {why}")))
 }

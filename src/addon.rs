@@ -10,11 +10,15 @@
 //! ```text
 //! my-addon/Cargo.toml    [[bin]] name = "blox", path = "blox/src/main.rs"; its dependencies and blox's
 //! my-addon/build.rs      #[path = "blox/build.rs"] mod blox;
-//!                        fn main() { blox::build(<my-addon>/blox, &[<my-addon>]) }
+//!                        fn main() { blox::build(<my-addon>/blox, <my-addon>, Some(<my-addon>), &[]) }
 //! my-addon/blox/         this repository
 //! my-addon/src/mod.rs    every item of this file, doing what it should
 //! my-addon/docs/src/     its pages (SUMMARY.md), shown by :doc with blox's
 //! ```
+//!
+//! Only one addon can be this one. What is not a vendor's, or only adds to
+//! another addon, is one of those in addons.rs: any number of them, with
+//! only the hooks they need.
 //!
 //! It is part of the crate: `crate::app::App` and the rest are open to it.
 //! Copy this file to start one; an item that is missing does not compile.
@@ -22,7 +26,7 @@
 //! (A *board addon* is something else: a program that drives one board,
 //! board.rs.)
 
-use crate::app::boardview::{BoardView, Row, Sec, Seen};
+use crate::app::boardview::{BoardView, Row, Sec};
 use crate::app::leader::Binding;
 use crate::app::line::LineEdit;
 use crate::app::picker::PickItem;
@@ -38,7 +42,7 @@ use ratatui::layout::Rect;
 use ratatui::style::Color;
 use ratatui::Frame;
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 /// What it keeps while blox runs: `App::addon`.
@@ -231,11 +235,9 @@ pub fn draw_view(_f: &mut Frame, _app: &mut App, v: View, _area: Rect) {
 
 // --------------------------------------------------------------- the board
 
-/// What it adds to `.blox/board.toml`. Without an addon: keys blox does not
-/// know, kept as they are.
+/// What it adds to `.blox/board.toml`.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(transparent)]
-pub struct Keys(BTreeMap<String, toml::Value>);
+pub struct Keys {}
 
 /// Next to the interfaces ...
 pub type Board = Keys;
@@ -245,21 +247,6 @@ pub type Jtag = Keys;
 pub type Serial = Keys;
 
 impl Keys {
-    /// The board's: the other machines interfaces can be on.
-    pub fn hosts(&self) -> Vec<String> {
-        Vec::new()
-    }
-
-    /// The board's: this is one of them, or this machine ("").
-    pub fn knows(&self, _host: &str) -> bool {
-        true
-    }
-
-    /// An interface's: the machine it is on ("": this one).
-    pub fn host(&self) -> &str {
-        ""
-    }
-
     /// An interface's: the value of a field of the addon's.
     pub fn field(&self, _name: &str) -> String {
         String::new()
@@ -267,9 +254,8 @@ impl Keys {
 
     pub fn set(&mut self, _name: &str, _value: &str) {}
 
-    /// An interface's: it was found by a scan, on this machine as this USB
-    /// device (VID:PID).
-    pub fn found(&mut self, _host: &str, _id: &str) {}
+    /// An interface's: it was found by a scan as this USB device (VID:PID).
+    pub fn found(&mut self, _id: &str) {}
 
     /// A JTAG interface's: it programs with this, not with openFPGALoader.
     pub fn programmer(&self) -> Option<&'static str> {
@@ -335,11 +321,6 @@ pub fn draw_board_row(_line: &mut Lb, r: &BoardRow, _p: &crate::project::Project
     match *r {}
 }
 
-/// What is plugged in, by machine ("": this one).
-pub fn scan(_c: &BoardCfg) -> Seen {
-    vec![(String::new(), crate::scan::local())]
-}
-
 /// More to choose from when an interface is added; Enter on `board add jtag
 /// <what>` adds [`jtag_of`] `what`.
 pub fn board_offers(_jtag: bool) -> Vec<PickItem> {
@@ -348,29 +329,6 @@ pub fn board_offers(_jtag: bool) -> Vec<PickItem> {
 
 pub fn jtag_of(_what: &str) -> Option<crate::boardcfg::Jtag> {
     None
-}
-
-/// What to check about the plug on the project's board before its JTAG chain
-/// is scanned.
-pub fn jtag_note(_p: &crate::project::Project) -> Option<String> {
-    None
-}
-
-/// The command that runs openFPGALoader for an interface that is not on this
-/// machine.
-pub fn ofl_cmd(_j: &crate::boardcfg::Jtag, _args: &str, _file: Option<&Path>) -> Option<String> {
-    None
-}
-
-/// Whether that can work. None: it is on this machine.
-pub fn reaches(_j: &crate::boardcfg::Jtag) -> Option<Result<(), String>> {
-    None
-}
-
-/// The command of a board addon's action through this serial interface. None:
-/// it cannot be reached.
-pub fn relay(_s: &crate::boardcfg::Serial, cmd: String) -> Option<String> {
-    Some(cmd)
 }
 
 // ------------------------------------------------------------- programming

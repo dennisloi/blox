@@ -14,7 +14,7 @@ use ratatui::Frame;
 pub(super) fn draw_board(f: &mut Frame, app: &mut App, area: Rect) {
     use crate::app::boardview::{fields, jtag_field, rows, serial_field, Row, Sec};
     use crate::boardcfg::machine;
-    let list = format!(" Enter use · a add · e edit · t test · r look again · d delete · x none{} · Tab section · q close ", crate::addon::BOARD_KEYS);
+    let list = format!(" Enter use · a add · e edit · t test · r look again · d delete · x none{} · Tab section · q close ", format!("{}{}", if crate::addons::machines().is_some() { " · D disconnect" } else { "" }, crate::addon::BOARD_KEYS));
     const FORM: &str = " j k field · Enter change · i type · t test · Esc back ";
     app.hints.insert("board", list.trim().to_string());
     let Some(p) = app.ws.project.clone() else { return };
@@ -44,7 +44,7 @@ pub(super) fn draw_board(f: &mut Frame, app: &mut App, area: Rect) {
     };
     let rs = rows(&p);
     // more than one machine to be on
-    let places = !c.more.hosts().is_empty();
+    let places = !c.remotes.is_empty() || c.jtag.iter().any(|j| !j.host.is_empty()) || c.serial.iter().any(|s| !s.host.is_empty());
     let mut lines = Vec::new();
     for (i, r) in rs.iter().enumerate() {
         let sel = i == v.sel && v.form.is_none();
@@ -56,6 +56,7 @@ pub(super) fn draw_board(f: &mut Frame, app: &mut App, area: Rect) {
                     lines.push(Line::from(""));
                 }
                 let (t, d) = match s {
+                    Sec::Machines => ("Machines", "where the cables and ports are plugged in"),
                     Sec::Jtag => ("JTAG", "programming (openFPGALoader)"),
                     Sec::Serial => ("Serial", "the port the board addon talks through (␣Ba)"),
                     Sec::Addon => ("", ""),
@@ -74,9 +75,7 @@ pub(super) fn draw_board(f: &mut Frame, app: &mut App, area: Rect) {
                 lb.push(format!(" {}", j.summary()), Style::new().fg(COMMENT_LIGHT));
                 let r = v.seen_on(j.host()).and_then(|r| r.as_ref().ok()).map(|f| crate::app::boardview::jtag_plugged(j, f));
                 plug(&mut lb, v, j.host(), r);
-                if !c.more.knows(j.host()) {
-                    lb.push("  (machine not in the list)", Style::new().fg(YELLOW));
-                }
+                away(&mut lb, c, &j.host);
             }
             Row::Serial(k) => {
                 let sr = &c.serial[*k];
@@ -92,10 +91,22 @@ pub(super) fn draw_board(f: &mut Frame, app: &mut App, area: Rect) {
                 if let Some(o) = c.serial_on(sr.host(), &sr.port).filter(|o| o != k) {
                     lb.push(format!("  (the same port as {})", c.serial[o].name), Style::new().fg(YELLOW));
                 }
-                if !c.more.knows(sr.host()) {
-                    lb.push("  (machine not in the list)", Style::new().fg(YELLOW));
-                }
+                away(&mut lb, c, &sr.host);
             }
+            Row::Local => {
+                lb.push("  ⌂ ", Style::new().fg(CYAN));
+                lb.push("this machine", Style::new().fg(FG));
+                plug(&mut lb, v, "", None);
+            }
+            Row::Remote(k) => {
+                let h = &c.remotes[*k];
+                let n = c.users(h);
+                lb.push("  ⇄ ", Style::new().fg(CYAN));
+                lb.push(format!("{h:<28}"), Style::new().fg(FG));
+                lb.push(format!(" ssh · {n} interface{} · Enter / t check", if n == 1 { "" } else { "s" }), Style::new().fg(COMMENT));
+                plug(&mut lb, v, h, None);
+            }
+            Row::AddRemote => lb.push("  + add a machine (ssh destination)", Style::new().fg(dim(GREEN, 0.3))),
             Row::AddJtag => lb.push("  + add: look for cables", Style::new().fg(dim(GREEN, 0.3))),
             Row::AddSerial => lb.push("  + add: look for serial ports", Style::new().fg(dim(GREEN, 0.3))),
             Row::Addon(r) => {
@@ -158,6 +169,15 @@ pub(super) fn draw_board(f: &mut Frame, app: &mut App, area: Rect) {
         f.render_widget(Paragraph::new(Line::from(Span::styled(format!(" {}", inp.label), Style::new().fg(COMMENT)))), Rect::new(inner.x, y, inner.width, 1));
         let at = draw_typed(f, Rect::new(inner.x, y + 1, inner.width, 1), Span::styled(" › ", Style::new().fg(FG)), &inp.text);
         f.set_cursor_position(at);
+    }
+}
+
+/// What is wrong with the machine an interface is on.
+fn away(lb: &mut Lb, c: &crate::boardcfg::BoardCfg, host: &str) {
+    if !host.is_empty() && crate::addons::machines().is_none() {
+        lb.push("  (on another machine: this blox has no addon that reaches it)", Style::new().fg(RED));
+    } else if !c.knows(host) {
+        lb.push("  (machine not in the list)", Style::new().fg(YELLOW));
     }
 }
 

@@ -35,7 +35,7 @@ each; `src/app/` what the keys and commands do; `src/ui/` how it is drawn;
 | `tasks.rs`, `warnings.rs`, `git.rs`, `vsg.rs` | Background tasks (the build, the tests…) and their messages, ignored warnings, git, the style guide. |
 | `board.rs`, `boardcfg.rs`, `scan.rs` | Board addons, `.blox/board.toml`, what is plugged in. |
 | `wave.rs`, `values.rs` | VCD files, and what the values of a signal stand for. |
-| `addon.rs` | The hooks of an [addon of blox](extending.md). |
+| `addon.rs`, `addons.rs` | The hooks of a vendor's [addon of blox](extending.md); those of the small ones next to it. |
 
 **The editor** (`app.rs` holds the state, `app/` what is done with it)
 

@@ -114,7 +114,7 @@ pub fn find_for(root: &Path, sr: &Serial) -> Result<PathBuf, String> {
 /// an addon of blox knows. Shown before a scan, and after one that found
 /// nothing.
 pub fn jtag_note(p: &Project, j: &Jtag) -> Option<String> {
-    Some(j.note.trim().to_string()).filter(|n| !n.is_empty()).or_else(|| crate::addon::jtag_note(p))
+    Some(j.note.trim().to_string()).filter(|n| !n.is_empty()).or_else(|| crate::addons::all().find_map(|a| a.jtag_note(p)))
 }
 
 /// The addons found (names, blox-board-<name>), for the board view.

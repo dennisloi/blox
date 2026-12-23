@@ -6,14 +6,18 @@
 //!   see board.rs)
 //!
 //! One of each is in use (`jtag_in_use`, `serial_in_use`: a name); a new
-//! project has none. What an addon of blox (addon.rs) adds to an interface
-//! is kept next to the rest.
+//! project has none. An interface can be on another machine (`host`, one of
+//! `remotes`), which an addon reaches (addons.rs). What a vendor's addon
+//! (addon.rs) adds is kept next to the rest, and so is every key that this
+//! blox does not know.
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 pub const FILE: &str = ".blox/board.toml";
+
+pub type Rest = BTreeMap<String, toml::Value>;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -22,10 +26,17 @@ pub struct BoardCfg {
     pub jtag_in_use: String,
     /// the serial interface in use (its name; empty: none)
     pub serial_in_use: String,
+    /// the other machines interfaces can be on
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub remotes: Vec<String>,
     pub jtag: Vec<Jtag>,
     pub serial: Vec<Serial>,
     #[serde(flatten)]
+    #[allow(dead_code)]
     pub more: crate::addon::Board,
+    /// what is not known here, kept: an addon's, a newer blox's
+    #[serde(flatten)]
+    pub rest: Rest,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -44,8 +55,13 @@ pub struct Jtag {
     /// session): for a board with a look-alike connector
     #[serde(skip_serializing_if = "String::is_empty")]
     pub note: String,
+    /// the machine the cable is on (empty: this one)
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub host: String,
     #[serde(flatten)]
     pub more: crate::addon::Jtag,
+    #[serde(flatten)]
+    pub rest: Rest,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -63,14 +79,19 @@ pub struct Serial {
     pub path: String,
     /// more settings for the addon (BLOX_ADDON_<KEY>)
     pub settings: BTreeMap<String, String>,
+    /// the machine the port is on (empty: this one)
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub host: String,
     #[serde(flatten)]
     pub more: crate::addon::Serial,
+    #[serde(flatten)]
+    pub rest: Rest,
 }
 
 impl Jtag {
     /// The machine the cable is on (empty: this one).
     pub fn host(&self) -> &str {
-        self.more.host()
+        &self.host
     }
 
     /// openFPGALoader's cable options (`-b ecp5_evn`, `-c ft2232 --freq ...`).
@@ -103,7 +124,7 @@ impl Jtag {
 impl Serial {
     /// The machine the port is on (empty: this one).
     pub fn host(&self) -> &str {
-        self.more.host()
+        &self.host
     }
 
     pub fn baud(&self) -> String {
@@ -136,6 +157,16 @@ impl BoardCfg {
 
     pub fn serial_in_use(&self) -> Option<&Serial> {
         self.serial.iter().find(|s| !self.serial_in_use.is_empty() && s.name == self.serial_in_use)
+    }
+
+    /// It is this machine (""), or one of the list.
+    pub fn knows(&self, host: &str) -> bool {
+        host.is_empty() || self.remotes.iter().any(|r| r == host)
+    }
+
+    /// How many interfaces are on a machine.
+    pub fn users(&self, host: &str) -> usize {
+        self.jtag.iter().filter(|j| j.host == host).count() + self.serial.iter().filter(|s| s.host == host).count()
     }
 
     /// The serial interface already set to this port of this machine.
@@ -221,7 +252,6 @@ mod tests {
     /// Keys this blox does not know (an addon's, a newer version's) are still
     /// there after a change made here.
     #[test]
-    #[cfg(not(blox_addon))]
     fn unknown_keys_are_kept() {
         let dir = crate::tests::temp().join(format!("blox-boardkeys-{}", std::process::id()));
         std::fs::create_dir_all(dir.join(".blox")).unwrap();

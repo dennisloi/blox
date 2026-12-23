@@ -257,10 +257,11 @@ impl App {
 
     /// openFPGALoader can run for this interface.
     pub(crate) fn can_ofl(&mut self, j: &Jtag) -> bool {
-        let r = crate::addon::reaches(j).unwrap_or_else(|| match crate::tasks::which("openFPGALoader") {
-            Some(_) => Ok(()),
-            None => Err("openFPGALoader not found on this machine".into()),
-        });
+        let r = if j.host.is_empty() {
+            crate::tasks::which("openFPGALoader").map(|_| ()).ok_or_else(|| "openFPGALoader not found on this machine".to_string())
+        } else {
+            crate::addons::reach(&j.host).and_then(|m| m.reaches(&j.host)).map_err(|e| format!("{}: {e}", j.name))
+        };
         if let Err(e) = &r {
             self.error(e.as_str());
         }

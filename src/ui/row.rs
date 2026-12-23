@@ -1024,7 +1024,7 @@ impl<'a> RowDraw<'a> {
     fn notes(&mut self) {
         let (app, vw, id) = (self.p.app, self.p.vw, self.node.id);
         if self.row.kind == RowKind::Header && vw.focused {
-            for (m, c) in crate::addon::marks(&app.addon, id) {
+            for (m, c) in crate::addon::marks(&app.addon, id).into_iter().chain(crate::addons::all().flat_map(|a| a.marks(app, id))) {
                 self.lb.push(format!("  {m}"), Style::new().fg(c));
             }
         }

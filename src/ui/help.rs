@@ -7,7 +7,7 @@ pub(crate) type Key = (&'static str, &'static str);
 /// same ones) and its own tables after them.
 pub(crate) fn help() -> Vec<(&'static str, Vec<Key>)> {
     let mut out: Vec<(&'static str, Vec<Key>)> = HELP.iter().map(|(t, k)| (*t, k.to_vec())).collect();
-    for (title, keys) in crate::addon::HELP {
+    for (title, keys) in crate::addon::HELP.iter().chain(crate::addons::all().flat_map(|a| a.help())) {
         match out.iter_mut().find(|(t, _)| t == title) {
             Some((_, all)) => {
                 for k in *keys {

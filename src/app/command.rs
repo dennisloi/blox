@@ -83,7 +83,7 @@ impl App {
         if matches!(c, "module" | "mod" | "inst" | "instantiate" | "group" | "expand" | "list" | "locate" | "goto-signal" | "goto-instance") {
             self.show_editor();
         }
-        if crate::addon::command(self, c, arg) {
+        if crate::addons::all().any(|a| a.command(self, c, arg)) || crate::addon::command(self, c, arg) {
             return;
         }
         match c {

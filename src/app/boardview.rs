@@ -7,8 +7,10 @@
 //! One JTAG and one serial interface are in use (●, Enter chooses, `x`
 //! none). `+ add` looks for cables / ports and offers what it found; `e`
 //! edits an interface, `d` deletes, `t` tests (detect / the addon's
-//! `detect`). Every change is saved at once. An addon of blox (addon.rs)
-//! can add rows of its own, and fields to an interface.
+//! `detect`). Every change is saved at once. With an addon that reaches other
+//! machines (addons.rs) they are listed above, and an interface can be on one
+//! of them. A vendor's addon (addon.rs) can add rows of its own, and fields to
+//! an interface.
 
 use super::picker::{PickAct, PickItem};
 use super::line::{LineEdit, LineKey};
@@ -25,6 +27,10 @@ use std::sync::mpsc::Receiver;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Row {
     Header(Sec),
+    /// this machine, those of the list, one more
+    Local,
+    Remote(usize),
+    AddRemote,
     Jtag(usize),
     AddJtag,
     Serial(usize),
@@ -44,6 +50,7 @@ impl Row {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Sec {
+    Machines,
     Jtag,
     Serial,
     Addon,
@@ -54,6 +61,8 @@ pub enum Sec {
 pub enum Target {
     #[allow(dead_code)]
     Addon(BoardInput),
+    /// a machine to add: its ssh destination
+    Machine,
     Field(Sec, usize, &'static str),
 }
 
@@ -113,7 +122,8 @@ const SERIAL_FIELDS: &[(&str, &str)] = &[
 /// rest.
 pub fn fields(sec: Sec) -> Vec<(&'static str, &'static str)> {
     let (own, more) = if sec == Sec::Jtag { (JTAG_FIELDS, crate::addon::JTAG_FIELDS) } else { (SERIAL_FIELDS, crate::addon::SERIAL_FIELDS) };
-    own[..1].iter().chain(more).chain(&own[1..]).copied().collect()
+    let machine: &[(&str, &str)] = if crate::addons::machines().is_some() { &[("machine", "Enter: the next machine (this one, the others)")] } else { &[] };
+    own[..1].iter().chain(machine).chain(more).chain(&own[1..]).copied().collect()
 }
 
 impl BoardView {
@@ -131,7 +141,13 @@ impl BoardView {
 pub fn rows(p: &Project) -> Vec<Row> {
     let c = &p.board;
     let (before, after) = crate::addon::board_rows(p);
-    let mut r: Vec<Row> = before.into_iter().map(Row::Addon).collect();
+    let mut r: Vec<Row> = Vec::new();
+    if crate::addons::machines().is_some() {
+        r.extend([Row::Header(Sec::Machines), Row::Local]);
+        r.extend((0..c.remotes.len()).map(Row::Remote));
+        r.push(Row::AddRemote);
+    }
+    r.extend(before.into_iter().map(Row::Addon));
     r.push(Row::Header(Sec::Jtag));
     r.extend((0..c.jtag.len()).map(Row::Jtag));
     r.push(Row::AddJtag);
@@ -151,6 +167,7 @@ pub fn jtag_field(j: &Jtag, f: &str) -> String {
         "frequency" => j.frequency.clone(),
         "memory" => if j.flash() { "flash".into() } else { "sram".into() },
         "note" => j.note.clone(),
+        "machine" => machine(&j.host),
         _ => j.more.field(f),
     }
 }
@@ -162,6 +179,7 @@ pub fn serial_field(s: &Serial, f: &str) -> String {
         "baud" => s.baud.clone(),
         "addon" => s.addon.clone(),
         "path" => s.path.clone(),
+        "machine" => machine(&s.host),
         "settings" => s.settings.iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join(", "),
         _ => s.more.field(f),
     }
@@ -203,7 +221,7 @@ impl App {
         let Some(p) = self.ws.project.as_ref() else { return };
         let board = p.board.clone();
         let (tx, rx) = std::sync::mpsc::channel();
-        std::thread::spawn(move || tx.send(crate::addon::scan(&board)));
+        std::thread::spawn(move || tx.send(scan(&board)));
         if let Some(v) = self.board_view.as_mut() {
             v.probe = Some(rx);
         }
@@ -291,8 +309,16 @@ impl App {
                 }
                 Some(Row::AddJtag) => self.board_scan(Sec::Jtag),
                 Some(Row::AddSerial) => self.board_scan(Sec::Serial),
+                Some(Row::Local) => self.info("this machine: cables and ports plugged in here"),
+                Some(Row::Remote(i)) => self.board_machine(i, |m, app, h| m.check(app, h)),
+                Some(Row::AddRemote) => self.board_type_machine(),
                 _ => {}
             },
+            KeyCode::Char('D') => {
+                if let Some(Row::Remote(i)) = row {
+                    self.board_machine(i, |m, app, h| m.disconnect(app, h));
+                }
+            }
             KeyCode::Char('x') => match row {
                 Some(Row::Jtag(_)) => {
                     self.board_change(|c| c.jtag_in_use.clear(), None);
@@ -312,9 +338,22 @@ impl App {
             KeyCode::Char('a') => match row.map(|_| section_of(&rows, v.sel)) {
                 Some(Sec::Jtag) => self.board_scan(Sec::Jtag),
                 Some(Sec::Serial) => self.board_scan(Sec::Serial),
+                Some(Sec::Machines) => self.board_type_machine(),
                 Some(Sec::Addon) | None => {}
             },
             KeyCode::Char('d') => match row {
+                Some(Row::Remote(i)) => {
+                    let Some(b) = self.ws.project.as_ref().map(|p| &p.board) else { return };
+                    let h = b.remotes[i].clone();
+                    let used = b.users(&h);
+                    self.board_change(
+                        |c| {
+                            c.remotes.remove(i);
+                        },
+                        None,
+                    );
+                    self.info(if used > 0 { format!("{h} removed · {used} interface(s) still name it") } else { format!("{h} removed") });
+                }
                 Some(Row::Jtag(i)) => {
                     self.board_change(|c| {
                         let j = c.jtag.remove(i);
@@ -336,6 +375,7 @@ impl App {
             KeyCode::Char('t') => match row {
                 Some(Row::Jtag(i)) => self.board_test_jtag(i),
                 Some(Row::Serial(i)) => self.board_test_serial(i),
+                Some(Row::Remote(i)) => self.board_machine(i, |m, app, h| m.check(app, h)),
                 _ => {}
             },
             _ => {}
@@ -352,6 +392,7 @@ impl App {
                 let text = inp.text.trim().to_string();
                 match inp.target {
                     Target::Addon(t) => crate::addon::board_typed(self, t, &text),
+                    Target::Machine => self.board_add_machine(&text),
                     Target::Field(sec, idx, f) => self.board_set_field(sec, idx, f, &text),
                 }
             }
@@ -370,7 +411,7 @@ impl App {
             KeyCode::Enter | KeyCode::Char('i') => {
                 let (sec, idx, f) = (form.sec, form.idx, fields[form.field].0);
                 match f {
-                    f if k.code == KeyCode::Enter && (matches!(f, "memory" | "addon") || crate::addon::cycles(f)) => self.board_cycle(sec, idx, f),
+                    f if k.code == KeyCode::Enter && (matches!(f, "machine" | "memory" | "addon") || crate::addon::cycles(f)) => self.board_cycle(sec, idx, f),
                     _ => {
                         let cur = self.ws.project.as_ref().map(|p| if sec == Sec::Jtag { jtag_field(&p.board.jtag[idx], f) } else { serial_field(&p.board.serial[idx], f) }).unwrap_or_default();
                         let help = fields.iter().find(|x| x.0 == f).map(|x| x.1).unwrap_or("");
@@ -397,8 +438,12 @@ impl App {
         let Some(p) = self.ws.project.as_ref() else { return };
         let addons = crate::board::installed(&p.root);
         let f = f.to_string();
+        let mut machines = vec![String::new()];
+        machines.extend(p.board.remotes.iter().cloned());
         self.board_change(
             |c| match (sec, f.as_str()) {
+                (Sec::Jtag, "machine") => c.jtag[idx].host = next_of(&machines, &c.jtag[idx].host),
+                (_, "machine") => c.serial[idx].host = next_of(&machines, &c.serial[idx].host),
                 (Sec::Jtag, "memory") => c.jtag[idx].memory = if c.jtag[idx].flash() { "sram".into() } else { "flash".into() },
                 (Sec::Serial, "addon") => c.serial[idx].addon = next_of(&addons, &c.serial[idx].addon),
                 (_, f) => crate::addon::cycle(c, sec == Sec::Jtag, idx, f),
@@ -467,14 +512,47 @@ impl App {
         );
     }
 
+    /// Something done with machine `i` of the list.
+    fn board_machine(&mut self, i: usize, f: impl FnOnce(&dyn crate::addons::Machines, &mut App, &str)) {
+        let Some(h) = self.ws.project.as_ref().and_then(|p| p.board.remotes.get(i).cloned()) else { return };
+        match crate::addons::reach(&h) {
+            Ok(m) => f(m, self, &h),
+            Err(e) => self.error(e),
+        }
+    }
+
+    fn board_type_machine(&mut self) {
+        if let Some(v) = self.board_view.as_mut() {
+            v.input = Some(Input { label: "ssh destination (a ~/.ssh/config host, user@host, ssh://user@host:port)".into(), text: Default::default(), target: Target::Machine });
+        }
+    }
+
+    fn board_add_machine(&mut self, host: &str) {
+        if host.is_empty() || host.starts_with('-') || host.contains(char::is_whitespace) {
+            return self.error(format!("{host:?}: not an ssh destination"));
+        }
+        let Some(b) = self.ws.project.as_ref().map(|p| &p.board) else { return };
+        let i = b.remotes.iter().position(|r| r == host).unwrap_or(b.remotes.len());
+        self.board_change(
+            |c| {
+                if i == c.remotes.len() {
+                    c.remotes.push(host.to_string());
+                }
+            },
+            Some(Row::Remote(i)),
+        );
+        // what it offers, at once
+        self.board_machine(i, |m, app, h| m.check(app, h));
+    }
+
     /// `+ add`: look for them, in the background.
     fn board_scan(&mut self, sec: Sec) {
         let Some(p) = self.ws.project.as_ref() else { return };
         let board = p.board.clone();
         let mut places = vec![machine("")];
-        places.extend(board.more.hosts());
+        places.extend(board.remotes.iter().cloned());
         let (tx, rx) = std::sync::mpsc::channel();
-        std::thread::spawn(move || tx.send(crate::addon::scan(&board)));
+        std::thread::spawn(move || tx.send(scan(&board)));
         if let Some(v) = self.board_view.as_mut() {
             v.scan = Some(Scan { rx, sec });
             v.note = format!("looking for {} on {}…", if sec == Sec::Jtag { "cables" } else { "serial ports" }, places.join(", "));
@@ -568,7 +646,8 @@ impl App {
                     } else {
                         Jtag { name: format!("{product} on {m}"), cable: ftdi_cable(id).into(), ..Default::default() }
                     };
-                    j.more.found(host, id);
+                    j.host = host.to_string();
+                    j.more.found(id);
                     j
                 });
                 j.name = p.board.free_name(&j.name);
@@ -608,7 +687,8 @@ impl App {
                     addon,
                     ..Default::default()
                 };
-                s.more.found(host, id);
+                s.host = host.to_string();
+                s.more.found(id);
                 s.name = p.board.free_name(&s.name);
                 let n = s.name.clone();
                 let idx = p.board.serial.len();
@@ -659,6 +739,12 @@ impl App {
             None => self.error(format!("{}: no port set (e, port)", sr.name)),
         }
     }
+}
+
+/// What is plugged in, by machine.
+fn scan(c: &BoardCfg) -> Seen {
+    let there = |h: &String| (h.clone(), crate::addons::reach(h).and_then(|m| m.scan(h)));
+    std::iter::once((String::new(), crate::scan::local())).chain(c.remotes.iter().map(there)).collect()
 }
 
 /// The section a row is in.

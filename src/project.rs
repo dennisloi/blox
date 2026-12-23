@@ -181,6 +181,7 @@ impl Project {
         }
         p.read_vhdl_ls();
         crate::addon::load_project(&mut p);
+        crate::addons::all().for_each(|a| a.load_project(&mut p));
         if p.testbenches.is_empty() {
             p.testbenches = p.vhdl_files().into_iter().filter(|f| p.is_testbench(f)).collect();
         }

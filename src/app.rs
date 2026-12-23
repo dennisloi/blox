@@ -329,6 +329,8 @@ pub struct App {
     pub log: run::LogPane,
     /// an addon's (addon.rs)
     pub addon: crate::addon::State,
+    #[allow(dead_code)]
+    pub addons: crate::addons::States,
     pub wave: Option<waveview::WaveView>,
     /// the waveform as it was closed (`q`): `:wave` brings it back
     pub wave_kept: Option<waveview::WaveView>,
@@ -510,6 +512,7 @@ impl App {
             project_file_saved: false,
             log: run::LogPane::default(),
             addon: Default::default(),
+            addons: Default::default(),
             wave: None,
             wave_kept: None,
             wave_mhz: None,
@@ -709,6 +712,7 @@ impl App {
                 self.ws.set_live(&path, &self.compiled.text);
                 self.analyzer.send(Req::Analyze { path, text: self.compiled.text.clone(), gen: self.gen });
                 crate::addon::refresh_marks(self);
+                crate::addons::all().for_each(|a| a.refresh_marks(self));
                 if self.vsg_lint {
                     self.vsg.send(self.compiled.text.clone(), self.gen);
                 }
