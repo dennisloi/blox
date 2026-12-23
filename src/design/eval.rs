@@ -145,7 +145,7 @@ impl Range {
         if self.down { self.left } else { self.right }
     }
     /// The index of the element at `pos` from the left.
-    fn at(&self, pos: i64) -> i64 {
+    pub fn at(&self, pos: i64) -> i64 {
         if self.down { self.left - pos } else { self.left + pos }
     }
     pub fn pos(&self, i: i64) -> Option<usize> {

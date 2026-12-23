@@ -84,7 +84,7 @@ fn critical(from: (&str, &str), to: (&str, &str), ns: f64) -> String {
 }
 
 fn report(clk: f64, ns: f64, luts: usize) -> String {
-    let paths = [critical(("clk", "sum_s"), ("clk", "lanes:1.u_lane.last_s"), ns), critical(("clk", "sum_s"), ("rx_clk", "go_s"), 2.0)];
+    let paths = [critical(("clk", "sum_s"), ("clk", "lanes:2.u_lane.last_s"), ns), critical(("clk", "sum_s"), ("rx_clk", "go_s"), 2.0)];
     format!(
         r#"{{"critical_paths": [{}], "fmax": {{"$glbnet$clk": {{"achieved": {}, "constraint": {clk}}}}},
         "utilization": {{"TRELLIS_COMB": {{"available": 1000, "used": {luts}}}, "TRELLIS_FF": {{"available": 1000, "used": 30}}, "DCUA": {{"available": 2, "used": 0}}}}}}"#,
@@ -126,7 +126,7 @@ fn what_nextpnr_says() {
     let g = &t.goals[0];
     assert_eq!((g.name.as_str(), g.wanted, g.reaches, g.errors), ("clk", Some(125.0), Some(100.0), 1));
     let p = &g.paths[0];
-    assert_eq!((p.from.as_str(), p.to.as_str(), p.levels, p.slack.round(), p.route.round()), ("sum_s", "lanes:1.u_lane.last_s", 1, -2.0, 90.0));
+    assert_eq!((p.from.as_str(), p.to.as_str(), p.levels, p.slack.round(), p.route.round()), ("sum_s", "lanes:2.u_lane.last_s", 1, -2.0, 90.0));
     assert_eq!(t.unrelated, [("clk".to_string(), "rx_clk".to_string(), 0)]);
     assert_eq!(totals, [("LUTs".to_string(), 200, 1000), ("registers".to_string(), 30, 1000), ("DCUs".to_string(), 0, 2)]);
     assert!(crate::nextpnr::read("{").is_err());
@@ -236,4 +236,37 @@ fn what_each_instance_takes() {
             "GONE|     ·   -40           ·    -8         ·  u_old|not there any more",
         ]
     );
+}
+
+/// GHDL's names: the iterations of a generate from 1, as its range goes.
+#[test]
+fn iterations_by_their_index() {
+    let text = "entity leaf is port (q : out bit); end entity;
+architecture rtl of leaf is signal r_s : bit; begin q <= r_s; end architecture;
+entity mid is generic (N : natural := 2); end entity;
+architecture rtl of mid is begin
+  a_gen : for i in N + 1 downto N generate
+    on_gen : if i > 0 generate
+      b_gen : for k in i to i + 2 generate
+        signal x_s : bit;
+      begin
+        u : entity work.leaf port map (q => x_s);
+      end generate;
+    end generate;
+  end generate;
+end architecture;
+entity t is end entity;
+architecture rtl of t is begin u_m : entity work.mid generic map (N => 4); end architecture;
+";
+    let d = tmpdir("iterations");
+    std::fs::write(d.join("t.vhd"), text).unwrap();
+    std::fs::write(d.join("vhdl_ls.toml"), "[libraries]\nwork.files = ['*.vhd']\n").unwrap();
+    let mut app = App::new(Some(d.join("t.vhd").display().to_string()));
+    let idx = app.ws.index();
+    let own = |n: &str| crate::results::spelled(idx, "t", n);
+    assert_eq!(own("u_m.a_gen:1.on_gen.b_gen:3.u.r_s"), "u_m/a_gen[5].on_gen.b_gen[7].u/r_s");
+    assert_eq!(own("u_m.a_gen:2.on_gen.b_gen:1.x_s"), "u_m/a_gen[4].on_gen.b_gen[4].x_s");
+    // what is not in the source stays
+    assert_eq!(own("u_m.other:2.x_s"), "u_m/other[2].x_s");
+    assert_eq!(idx.resolve_net("t", &own("u_m.a_gen:1.on_gen.b_gen:3.u.r_s")).unwrap().0, "leaf");
 }

@@ -203,26 +203,41 @@ pub fn place_of(idx: &Index, top: &str, cell: &str, text: crate::clocks::Text) -
 }
 
 /// A name with a `.` between everything (`u_a.gen:2.u_b.cnt_s`) in blox's
-/// spelling: `u_a/gen[2].u_b/cnt_s`.
+/// spelling: `u_a/gen[1].u_b/cnt_s`. (GHDL numbers the iterations of a
+/// generate from 1, in the order of its range.)
 pub fn spelled(idx: &Index, top: &str, name: &str) -> String {
-    let part = |p: &str| match p.split_once(':') {
-        Some((g, i)) if !i.is_empty() && i.bytes().all(|b| b.is_ascii_digit()) => format!("{g}[{i}]"),
-        _ => p.to_string(),
-    };
-    let mut parts: Vec<String> = name.split('.').map(part).collect();
+    let mut parts: Vec<&str> = name.split('.').collect();
     let last = parts.pop().unwrap_or_default();
+    let mut at = idx.root(top);
+    let mut env = at.env.clone();
     let (mut path, mut scope) = (String::new(), String::new());
     let below = |path: &str, scope: &str, p: &str| if path.is_empty() { format!("{scope}{p}") } else { format!("{path}/{scope}{p}") };
     for p in parts {
-        let inst = below(&path, &scope, &p);
-        if idx.unit_at(top, &inst).is_some() {
-            (path, scope) = (inst, String::new());
-        } else {
-            scope.push_str(&p);
-            scope.push('.');
+        if let Some((label, n)) = p.split_once(':').and_then(|(l, n)| Some((l, n.parse::<usize>().ok()?))) {
+            let i = match at.arch.and_then(|a| a.iteration(label, n, &env)) {
+                Some((i, inside)) => {
+                    env = inside;
+                    i
+                }
+                None => n as i64,
+            };
+            scope.push_str(&format!("{label}[{i}]."));
+            continue;
+        }
+        let inst = below(&path, &scope, p);
+        match idx.place_at(top, &inst) {
+            Some(place) => {
+                (path, scope) = (inst, String::new());
+                env = place.env.clone();
+                at = place;
+            }
+            None => {
+                scope.push_str(p);
+                scope.push('.');
+            }
         }
     }
-    below(&path, &scope, &last)
+    below(&path, &scope, last)
 }
 
 // --------------------------------------------------------- one build, another

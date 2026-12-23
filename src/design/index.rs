@@ -137,6 +137,17 @@ impl Arch {
         Ok(t)
     }
 
+    /// The `n`th iteration (from 1, as the range goes) of the for-generate
+    /// `label`: its index, and what is seen in it.
+    pub fn iteration(&self, label: &str, n: usize, env: &Env) -> Option<(i64, Env)> {
+        self.gens.iter().filter(|g| g.label.eq_ignore_ascii_case(label)).find_map(|g| {
+            let GenKind::For { var, range } = &g.kind else { return None };
+            let r = range_of(range, env)?;
+            let i = (1..=r.len()).contains(&n).then(|| r.at(n as i64 - 1))?;
+            Some((i, with_var(env, var, i)))
+        })
+    }
+
     /// Do these scopes (`gen[0].if_gen`) name the generates around something?
     /// None written: any.
     fn in_scope(&self, scope: &[usize], given: &[(String, Option<i64>)]) -> bool {
@@ -341,6 +352,12 @@ impl Index {
     pub fn env_at(&self, top: &str, path: &str) -> Option<Env> {
         let comps: Vec<&str> = path.split('/').filter(|c| !c.is_empty()).collect();
         self.place(top, &comps).ok().map(|p| p.env)
+    }
+
+    /// The unit at `path` below `top`, to look at or go on from.
+    pub fn place_at(&self, top: &str, path: &str) -> Option<Place<'_>> {
+        let comps: Vec<&str> = path.split('/').filter(|c| !c.is_empty()).collect();
+        self.place(top, &comps).ok()
     }
 
     /// Resolve a net name used in a constraint: `inst/sub/sig[3]`.
