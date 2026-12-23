@@ -31,6 +31,7 @@
 - [Block diagram](projects/diagram.md)
 - [State machines](projects/states.md)
 - [Building and testing](projects/building.md)
+- [Timing and area](projects/results.md)
 - [The log](projects/log.md)
 - [The waveform](projects/waveform.md)
 - [Git](projects/git.md)

@@ -87,6 +87,12 @@ pub trait Addon: Sync {
         items
     }
 
+    /// The reports of the last build, if there are any: for `:timing`,
+    /// `:usage`, `:builds` and the slow paths on the rows (results.rs).
+    fn reports(&self, app: &App) -> Option<crate::results::Source> {
+        None
+    }
+
     /// The document changed: its marks on the rows.
     fn refresh_marks(&self, app: &mut App) {}
 

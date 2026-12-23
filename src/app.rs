@@ -51,6 +51,7 @@ mod refactor;
 pub mod rename;
 pub mod replace;
 pub mod report;
+pub mod results;
 pub mod run;
 pub mod search;
 pub mod live;
@@ -346,6 +347,8 @@ pub struct App {
     pub simulation: Option<simulate::Simulation>,
     /// the values next to the code
     pub live: live::Live,
+    /// what the last build reached
+    pub built: results::Built,
     /// the sample clock's frequency set by hand (`:wave freq`); None: from
     /// the clock's name
     pub wave_mhz: Option<f64>,
@@ -531,6 +534,7 @@ impl App {
             crossings: Default::default(),
             simulation: None,
             live: Default::default(),
+            built: Default::default(),
             wave_mhz: None,
             sources: None,
             git: None,
@@ -727,6 +731,7 @@ impl App {
                 self.claim_path(self.active, &path);
                 self.ws.set_live(&path, &self.compiled.text);
                 self.analyzer.send(Req::Analyze { path, text: self.compiled.text.clone(), gen: self.gen });
+                self.refresh_slack();
                 crate::addon::refresh_marks(self);
                 crate::addons::all().for_each(|a| a.refresh_marks(self));
                 if self.vsg_lint {

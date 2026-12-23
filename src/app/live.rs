@@ -196,7 +196,7 @@ impl App {
     /// Without values to work with: said.
     pub(super) fn values_missing(&mut self) -> bool {
         if self.traces().is_none() {
-            self.error("no waveform: ␣Bs simulates the entity here, :wave <file> opens one");
+            self.error("no waveform: ␣BS simulates the entity here, :wave <file> opens one");
             return true;
         }
         if self.doc.plain {

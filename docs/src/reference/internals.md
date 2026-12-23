@@ -40,6 +40,7 @@ each; `src/app/` what the keys and commands do; `src/ui/` how it is drawn;
 | `extract.rs`, `inline.rs` | Statements as a module of their own, and an instance's module in its place. |
 | `why.rs` | The assignment that gave a signal its value, and what that read. |
 | `order.rs`, `sim.rs` | The files a unit needs in their order, and the commands that simulate it. |
+| `results.rs`, `nextpnr.rs` | What a build reached (clocks, paths, area), registers of the netlist in the source, the builds kept; nextpnr's report. |
 | `addon.rs`, `addons.rs` | The hooks of a vendor's [addon of blox](extending.md); those of the small ones next to it. |
 | `xtask/` | `cargo addons`: the package of blox and the addons in `addons/`. |
 
@@ -60,6 +61,7 @@ each; `src/app/` what the keys and commands do; `src/ui/` how it is drawn;
 | `convert.rs`, `chains.rs`, `states.rs`, `crossing.rs` | What `␣ca` offers: other forms of a statement, `if` ↔ `case`, resets; and the state machines and clocks shown. |
 | `live.rs`, `why.rs` | The values next to the code, and moving through them; from a value to where it came from. |
 | `testbench.rs`, `simulate.rs` | A testbench of an entity; running it and opening its waveform. |
+| `results.rs` | `:timing`, `:usage`, `:builds`, and the slow paths on the rows. |
 | `program.rs` | Programming a card, and the question before it. |
 | `recover.rs` | Copies of unsaved work, and the offer after a crash. |
 | `gitview.rs`, `boardview.rs`, `waveview.rs`, `diagramview.rs`, `statesview.rs`, `docview.rs`, `sources.rs` | One view each; `ui/` has a file for its drawing. |

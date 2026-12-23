@@ -143,6 +143,12 @@ pub fn build_spec(_app: &mut App) -> Option<Option<Spec>> {
     None
 }
 
+/// The reports of the last build, if there are any: for `:timing`, `:usage`,
+/// `:builds` and the slow paths on the rows (results.rs).
+pub fn reports(_app: &App) -> Option<crate::results::Source> {
+    None
+}
+
 /// The entries of `:tasks`.
 pub fn tasks(_app: &App, items: Vec<PickItem>) -> Vec<PickItem> {
     items

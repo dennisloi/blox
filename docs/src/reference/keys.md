@@ -103,6 +103,9 @@ Everything here is also in blox: `␣?` (`:keys`) lists it, searchable, and Ente
 | `␣gc` | clocks: what they run, and the signals between them |
 | `␣gm` | state machine: its transitions and their conditions |
 | `␣gM` | the state machine as a drawing (with the waveform: where it is) |
+| `␣gt` | timing: what each clock reaches, and the worst paths (of the last build) |
+| `␣gu` | usage: LUTs, registers and memories of each instance (of the last build) |
+| `␣gh` | the builds so far: what each changed |
 | `␣gn` | next process |
 | `␣gS` | section… |
 
@@ -152,7 +155,7 @@ Everything here is also in blox: `␣?` (`:keys`) lists it, searchable, and Ente
 | `␣BP` | build, then program if it succeeded |
 | `␣Bt` | tests |
 | `␣BT` | testbench of this entity: made, or opened if there is one |
-| `␣Bs` | simulate the entity here: its testbench is run, the waveform opened |
+| `␣BS` | simulate the entity here: its testbench is run, the waveform opened |
 | `␣Bp` | program the board (SRAM) |
 | `␣Bf` | program the SPI flash |
 | `␣Bd` | detect the JTAG chain |
@@ -173,6 +176,7 @@ Everything here is also in blox: `␣?` (`:keys`) lists it, searchable, and Ente
 | `␣vn` | the next change of the signal here (]v; ]c: of anything here) |
 | `␣vp` | the previous one ([v; [c: of anything here) |
 | `␣vw` | why is it this? the assignment that gave the signal here its value, and what that comes from |
+| `␣vt` | show / hide the slow paths of the last build on the rows |
 | `␣vi` | which instance, which turn of a generate |
 | `␣vs` | the signal here in the waveform |
 
@@ -379,6 +383,9 @@ Everything here is also in blox: `␣?` (`:keys`) lists it, searchable, and Ente
 | `:states [drawing]` | the state machine of the process here (or all of the file's): its transitions, and when · as a drawing |
 | `:inst [entity]` | instantiate a project entity |
 | `:build [program]` | the project's build command · then program |
+| `:timing [marks]` | the last build's timing: what each clock reaches, the paths that are too long, and what nothing checks · show / hide the slow paths on the rows |
+| `:usage` | the last build's area: LUTs, registers and memories of each instance |
+| `:builds` | the builds so far, and what each changed; Enter: compare the last one with it |
 | `:test` | the project's test command |
 | `:testbench` | a testbench of the entity here, in sim/ (made, or opened if there is one) |
 | `:values [on\|off\|next\|previous\|show\|instance]` | the values of the waveform next to the code · the signal's next / previous change · it in the waveform · which instance |

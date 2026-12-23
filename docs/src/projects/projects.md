@@ -27,6 +27,7 @@ device = "LFE5U-25F"
 package = "CABGA256"
 idcode = "0x41111043"                # the JTAG chain must have it before a load
 bitstream = "build/top.bit"          # what :program loads
+reports = ["build/report.json"]      # nextpnr's: for :timing and :usage
 vunit = true                         # new testbenches are VUnit's
 
 [tasks]                              # shell commands, run in this folder

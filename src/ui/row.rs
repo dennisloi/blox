@@ -1044,6 +1044,16 @@ impl<'a> RowDraw<'a> {
         let (app, vw, id) = (self.p.app, self.p.vw, self.node.id);
         self.values();
         if self.row.kind == RowKind::Header && vw.focused {
+            if let Some(m) = app.built.mark(id) {
+                use crate::app::results::How;
+                let c = match m.how {
+                    How::Fails => RED,
+                    How::Close => YELLOW,
+                    How::Limits => COMMENT_LIGHT,
+                };
+                let old = if m.old { " (before the change)" } else { "" };
+                self.lb.push(format!("  ◷ {}{old}", m.text), Style::new().fg(if m.old { dim(c, 0.45) } else { c }));
+            }
             for (m, c) in crate::addon::marks(&app.addon, id).into_iter().chain(crate::addons::all().flat_map(|a| a.marks(app, id))) {
                 self.lb.push(format!("  {m}"), Style::new().fg(c));
             }

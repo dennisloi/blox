@@ -93,7 +93,7 @@ With several instances it is the one of the signal selected in the waveform,
 until `␣vi` chooses another; its generics are those it is given there.
 
 They are the values of the waveform with the code as it is *now*: after a
-change to the code, `␣Bs` runs it again and stays at the same time.
+change to the code, `␣BS` runs it again and stays at the same time.
 
 ## Why is it this?
 

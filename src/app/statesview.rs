@@ -193,7 +193,7 @@ impl App {
             KeyCode::Char(c @ ('l' | 'h')) => self.states_step(c == 'l'),
             KeyCode::Right | KeyCode::Left => self.states_step(k.code == KeyCode::Right),
             KeyCode::Char('W') => {
-                let Some(signal) = v.seen.as_ref().map(|s| s.signal) else { return self.error("no waveform of it (␣Bs simulates, :wave <file> opens one)") };
+                let Some(signal) = v.seen.as_ref().map(|s| s.signal) else { return self.error("no waveform of it (␣BS simulates, :wave <file> opens one)") };
                 if let Some(a) = self.ask_here(signal) {
                     self.why_of(a, true);
                 }
@@ -211,7 +211,7 @@ impl App {
 
     /// To the next / previous change of its state in the waveform.
     fn states_step(&mut self, on: bool) {
-        let Some(signal) = self.states_view.as_ref().and_then(|v| v.seen.as_ref()).map(|s| s.signal) else { return self.error("no waveform of it (␣Bs simulates, :wave <file> opens one)") };
+        let Some(signal) = self.states_view.as_ref().and_then(|v| v.seen.as_ref()).map(|s| s.signal) else { return self.error("no waveform of it (␣BS simulates, :wave <file> opens one)") };
         let Some(w) = self.traces_mut() else { return };
         let t = &w.raw.traces[signal];
         let to = if on { t.next(w.cursor) } else { w.cursor.checked_sub(1).and_then(|k| t.since(k)) };

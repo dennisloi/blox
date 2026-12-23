@@ -13,7 +13,7 @@ running task.
 | `␣Bc` `:clean` | the task `clean` |
 | `:task <name>` | any other one |
 | `␣BT` `:testbench` | a testbench of the entity here ([below](#a-testbench)) |
-| `␣Bs` `:simulate` | the testbench of the entity here, and its waveform ([below](#simulating)) |
+| `␣BS` `:simulate` | the testbench of the entity here, and its waveform ([below](#simulating)) |
 | `␣Bp` `:program` | openFPGALoader into the FPGA's SRAM, through the JTAG interface in use ([Programming](../board/programming.md)) |
 | `␣Bf` `:program flash` | the same into the SPI flash (kept at power-up) |
 | `␣Bd` `:program detect` | `openFPGALoader --detect`: what is on the JTAG chain |
@@ -73,7 +73,7 @@ note next to it. A port whose type leaves its range open gets
 
 ## Simulating
 
-`␣Bs` (`:simulate`, `:sim`) runs the testbench of the entity the cursor is
+`␣BS` (`:simulate`, `:sim`) runs the testbench of the entity the cursor is
 in with GHDL or NVC, and opens [its waveform](waveform.md). Nothing has to be
 set up: blox finds the testbenches that have the entity in them, works out
 which files they need and in which order, and compiles only those.

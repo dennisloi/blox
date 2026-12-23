@@ -260,6 +260,12 @@ impl App {
             "values" => self.values_command(arg),
             "extract" => self.extract(arg),
             "inline" => self.inline(),
+            "timing" => match arg {
+                Some("marks") => self.toggle_slack(),
+                _ => self.show_timing(),
+            },
+            "usage" => self.show_usage(),
+            "builds" => self.show_builds(arg),
             "why" => if arg == Some("back") { self.why_back() } else { self.why() },
             "program" => self.program(arg),
             "wave" | "vcd" => self.wave_command(arg),

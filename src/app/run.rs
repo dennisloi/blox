@@ -754,6 +754,11 @@ impl App {
                 self.error(format!("no FPGA found on the JTAG chain: {first} · :log"));
                 continue;
             }
+            if ok && t.kind == Kind::Build {
+                if let Some(s) = self.build_ended() {
+                    msg.push_str(&format!(" · {s}"));
+                }
+            }
             if ok {
                 self.info(format!("{msg} · ␣xx problems"));
             } else {

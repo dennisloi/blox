@@ -65,6 +65,7 @@ them.
 | **Refactoring** | statements to a module of their own with its ports and generics, an instance's module back in its place, renaming |
 | **State machines** | drawn, and with a waveform: where it is, how often it was in each state, the transitions that never came |
 | **Why?** | from a value to the assignment that gave it, with the conditions that held, and back step by step through the files |
+| **Timing and area** | the slow paths on the rows they start and end at, what each instance takes, each build next to the one before |
 | **Waveform** | VCD, GHW and FST in the terminal: buses, records, states by name, markers that measure |
 | **Board** | programming over JTAG with openFPGALoader, a board's own tool |
 
