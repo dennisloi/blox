@@ -216,7 +216,7 @@ pub struct App {
     analyzer: Analyzer,
     /// its thread crashed: when last, and that it was not started again
     analysis_died_at: Option<std::time::Instant>,
-    analysis_gone: bool,
+    pub(crate) analysis_gone: bool,
     gen: u64,
     pub popup: Option<Popup>,
     comp_req: Option<CompReq>,

@@ -67,7 +67,7 @@ impl App {
         self.cmd_hist_at = None;
     }
 
-    pub(super) fn execute(&mut self, cmd: &str) {
+    pub(crate) fn execute(&mut self, cmd: &str) {
         log_debug!("cmd", ":{cmd}");
         // search and replace: `s/a/b/`, `%s/a/b/g`, `S/a/b/` (the project)
         let t = cmd.trim_start();

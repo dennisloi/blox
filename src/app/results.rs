@@ -470,7 +470,7 @@ impl App {
                     detail.push_str(&format!(" · {}", plural(x.multipliers, "multiplier")));
                 }
                 let new = then.as_ref().is_some_and(|b| !b.instances.is_empty()) && was.is_none();
-                let act = unit.map_or_else(|| PickAct::Goto(file.clone(), x.line, 0), |e| PickAct::Goto(e.file.clone(), e.line.saturating_sub(1), 0));
+                let act = unit.map_or_else(|| PickAct::Goto(file.clone(), x.line, 0), |e| PickAct::Goto(e.file.clone(), e.line, 0));
                 items.push(PickItem { label, detail, tag: new.then_some("NEW"), act });
             }
             // what is no more, without what was in it

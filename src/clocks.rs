@@ -30,6 +30,20 @@ pub enum How {
     Held,
 }
 
+impl How {
+    /// A word when there is something wrong with it, and what it is.
+    pub fn says(self) -> (Option<&'static str>, &'static str) {
+        match self {
+            How::Direct => (Some("DIRECT"), "used as it is"),
+            How::Bus => (Some("BUS"), "into registers, but its bits may arrive apart"),
+            How::Once => (Some("ONCE"), "into one register only: a second lets it settle"),
+            How::Register => (None, "into a register first"),
+            How::Gray => (None, "gray code, into registers"),
+            How::Held => (None, "taken when a signal that crossed says so"),
+        }
+    }
+}
+
 /// What drives a signal that crosses.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Source {

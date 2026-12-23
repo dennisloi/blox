@@ -72,23 +72,10 @@ impl App {
         let mut items = Vec::new();
         for m in &all {
             let own = |s: String| if several { format!("{}: {s}", m.names[0]) } else { s };
-            let mut add = |label: String, detail: String, tag, id| items.push(PickItem { label: own(label), detail, tag, act: PickAct::Jump(id, RowKind::Header) });
-            for s in m.never_entered() {
-                add(format!("nothing leads to {s}"), "it does not start there either".into(), Some("DEAD"), m.declared);
-            }
-            for s in m.never_left() {
-                add(format!("nothing leads out of {s}"), "but what holds in any state (a reset)".into(), Some("END"), m.declared);
-            }
-            // those from any state first, then state by state
-            let mut moves: Vec<_> = m.moves.iter().collect();
-            moves.sort_by_key(|x| x.from.first().and_then(|f| m.states.iter().position(|s| s == f)).map_or(0, |i| i + 1));
-            for x in moves {
-                let from = if x.from.is_empty() { "any".to_string() } else { x.from.join(", ") };
-                add(format!("{from} → {}", x.to), x.condition(), None, x.row);
-            }
+            items.extend(m.listed().into_iter().map(|(tag, label, detail, id)| PickItem { label: own(label), detail, tag, act: PickAct::Jump(id, RowKind::Header) }));
         }
         let title = match &all[..] {
-            [m] => format!("{}: {} states, {} transitions, starts in {}", m.names[0], m.states.len(), m.moves.len(), m.start),
+            [m] => m.title(),
             l => format!("{} state machines", l.len()),
         };
         self.open_picker(&title, items);
@@ -103,19 +90,11 @@ impl App {
         if c.clocks.is_empty() {
             return self.error("nothing here runs on a clock");
         }
-        use crate::clocks::How;
         let mut items: Vec<PickItem> = c
             .crossings
             .iter()
             .map(|x| {
-                let (tag, how) = match x.how {
-                    How::Direct => (Some("DIRECT"), "used as it is"),
-                    How::Bus => (Some("BUS"), "into registers, but its bits may arrive apart"),
-                    How::Once => (Some("ONCE"), "into one register only: a second lets it settle"),
-                    How::Register => (None, "into a register first"),
-                    How::Gray => (None, "gray code, into registers"),
-                    How::Held => (None, "taken when a signal that crossed says so"),
-                };
+                let (tag, how) = x.how.says();
                 PickItem { label: format!("{}: {} → {}", x.signal, x.from, x.to), detail: format!("{how} · {}", x.by), tag, act: PickAct::Jump(x.row, RowKind::Header) }
             })
             .collect();

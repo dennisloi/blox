@@ -59,7 +59,7 @@ fn of_project(ws: &Workspace) -> Vec<PathBuf> {
 
 /// What is said about a file (at its lines, not those blox would write),
 /// after a line about it.
-fn lint(path: &Path, ws: &mut Workspace) -> Option<(Option<String>, Vec<Diag>)> {
+pub(crate) fn lint(path: &Path, ws: &mut Workspace) -> Option<(Option<String>, Vec<Diag>)> {
     let lang = Lang::of_path(path);
     let (text, _) = crate::vhdfile::read(path).ok()?;
     if lang.is_constraints() {

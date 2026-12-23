@@ -2,6 +2,7 @@
 //! and one build next to another.
 
 use super::*;
+use crate::app::picker::PickAct;
 use crate::results::{Build, Results};
 
 const TOP: &str = "library ieee;
@@ -236,6 +237,9 @@ fn what_each_instance_takes() {
             "GONE|     ·   -40           ·    -8         ·  u_old|not there any more",
         ]
     );
+    // Enter is at the entity, not above it
+    let PickAct::Goto(file, line, _) = app.picker.as_ref().unwrap().items[2].act.clone() else { panic!() };
+    assert!(std::fs::read_to_string(&file).unwrap().lines().nth(line as usize).is_some_and(|l| l.starts_with("entity top")), "{}:{line}", file.display());
 }
 
 /// GHDL's names: the iterations of a generate from 1, as its range goes.

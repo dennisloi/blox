@@ -58,6 +58,27 @@ impl Machine {
     }
 }
 
+impl Machine {
+    pub fn title(&self) -> String {
+        format!("{}: {} states, {} transitions, starts in {}", self.names[0], self.states.len(), self.moves.len(), self.start)
+    }
+
+    /// What there is to say of it, a line each: (a word when something is
+    /// wrong, `IDLE → RUN`, when, the row).
+    pub fn listed(&self) -> Vec<(Option<&'static str>, String, String, u64)> {
+        let dead = self.never_entered().into_iter().map(|s| (Some("DEAD"), format!("nothing leads to {s}"), "it does not start there either".to_string(), self.declared));
+        let end = self.never_left().into_iter().map(|s| (Some("END"), format!("nothing leads out of {s}"), "but what holds in any state (a reset)".to_string(), self.declared));
+        // those from any state first, then state by state
+        let mut moves: Vec<&Move> = self.moves.iter().collect();
+        moves.sort_by_key(|x| x.from.first().and_then(|f| self.states.iter().position(|s| s == f)).map_or(0, |i| i + 1));
+        let moves = moves.into_iter().map(|x| {
+            let from = if x.from.is_empty() { "any".to_string() } else { x.from.join(", ") };
+            (None, format!("{from} → {}", x.to), x.condition(), x.row)
+        });
+        dead.chain(end).chain(moves).collect()
+    }
+}
+
 fn block(n: &Node) -> Option<&Block> {
     match &n.kind {
         NodeKind::Block(b) => Some(b),
