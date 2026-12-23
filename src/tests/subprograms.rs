@@ -32,8 +32,8 @@ package util is
       q_o   : out   std_logic
     );
   end component fifo;
-  function reverse (
-    slv : in std_logic_vector
+  function inverted (
+    word : in std_logic_vector
   ) return std_logic_vector;
   procedure count (
     signal counter : inout unsigned;
@@ -42,17 +42,17 @@ package util is
 end package util;
 
 package body util is
-  -- the bits the other way round
-  function reverse (
-    slv : in std_logic_vector
+  -- every bit the other way
+  function inverted (
+    word : in std_logic_vector
   ) return std_logic_vector is
-    variable rev_v : std_logic_vector(slv'reverse_range);
+    variable all_v : std_logic_vector(word'range);
   begin
-    for i in slv'range loop
-      rev_v(i) := slv(i);
+    for k in word'range loop
+      all_v(k) := not word(k);
     end loop;
-    return rev_v;
-  end function reverse;
+    return all_v;
+  end function inverted;
   procedure count (
     signal counter : inout unsigned;
     flag           : in    std_logic
@@ -94,17 +94,17 @@ DEPTH : natural := 16);
 clk_i : in std_logic;
 q_o : out std_logic);
 end component;
-function reverse (slv : in std_logic_vector) return std_logic_vector;
+function inverted (word : in std_logic_vector) return std_logic_vector;
 procedure count (signal counter : inout unsigned; flag : in std_logic);
 end package;
 package body util is
-function reverse (slv : in std_logic_vector) return std_logic_vector is
-variable rev_v : std_logic_vector(slv'reverse_range);
+function inverted (word : in std_logic_vector) return std_logic_vector is
+variable all_v : std_logic_vector(word'range);
 begin
-for i in slv'range loop
-rev_v(i) := slv(i);
+for k in word'range loop
+all_v(k) := not word(k);
 end loop;
-return rev_v;
+return all_v;
 end function;
 procedure count (signal counter : inout unsigned; flag : in std_logic) is
 begin

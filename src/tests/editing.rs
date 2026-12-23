@@ -380,12 +380,12 @@ fn the_command_line_has_a_cursor_and_a_history() {
 
 #[test]
 fn labelled_loops() {
-    let src = "architecture a of e is\nbegin\n  process (clk) is\n  begin\n    loop_sample_buffer: for i in 0 to packet_length-1 loop\n      data_samples_v(i)(sample_cnt_v) := data_i(i);\n    end loop;\n    w: while x < 3 loop\n      x := x + 1;\n    end loop w;\n  end process;\nend architecture a;\n";
+    let src = "architecture a of e is\nbegin\n  process (clk) is\n  begin\n    keep_levels: for i in 0 to lamps_c-1 loop\n      level_v(i)(age_v) := level_i(i);\n    end loop;\n    w: while x < 3 loop\n      x := x + 1;\n    end loop w;\n  end process;\nend architecture a;\n";
     let nodes = crate::import::import(src);
     let (_, raws) = crate::import::stats(&nodes);
     assert_eq!(raws, 0);
     let out = crate::compile::compile(&crate::doc::Doc { root: nodes, ..Default::default() }).text;
-    assert!(out.contains("loop_sample_buffer : for i in 0 to packet_length-1 loop\n      data_samples_v(i)(sample_cnt_v) := data_i(i);\n    end loop loop_sample_buffer;"), "{out}");
+    assert!(out.contains("keep_levels : for i in 0 to lamps_c-1 loop\n      level_v(i)(age_v) := level_i(i);\n    end loop keep_levels;"), "{out}");
     assert!(out.contains("w : while x < 3 loop"), "{out}");
     // typed
     let mut app = App::new(Some("/nonexistent/blox_loop".into()));
@@ -571,15 +571,15 @@ fn pasting_lines_makes_rows() {
     let dir = temp().join(format!("blox-paste-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let f = dir.join("packet_gen.vhd");
+    let f = dir.join("lamp_sum.vhd");
     let mut app = App::new(Some(f.display().to_string()));
-    let src = "------------------------------------------------------------\n-- @file   packet_gen.vhd\n-- @brief  packet generation\n------------------------------------------------------------\n\nlibrary ieee;\n  use ieee.std_logic_1164.all;\n\nentity packet_gen is\n  port (\n    clk_i  : in std_logic;\n    data_i : in std_logic_vector(48 downto 0); \n    q_o    : out std_logic                -- out\n  );\nend packet_gen;\n\narchitecture rtl of packet_gen is\n  signal crc_s : std_logic_vector(15 downto 0);\nbegin\n  main: process (clk_i)\n  begin\n    if rising_edge(clk_i) then\n      q_o <= '1';\n    end if;\n  end process;\n  crc16_inst : entity work.crc16\n    port map (\n      crcIn  => (others => '0'),\n      crcOut => crc_s\n    );\nend architecture;\n";
+    let src = "------------------------------------------------------------\n-- @file   lamp_sum.vhd\n-- @brief  adds up the lamps\n------------------------------------------------------------\n\nlibrary ieee;\n  use ieee.std_logic_1164.all;\n\nentity lamp_sum is\n  port (\n    clk_i  : in std_logic;\n    lamp_i : in std_logic_vector(17 downto 0); \n    q_o    : out std_logic                -- out\n  );\nend lamp_sum;\n\narchitecture rtl of lamp_sum is\n  signal sum_s : std_logic_vector(15 downto 0);\nbegin\n  main: process (clk_i)\n  begin\n    if rising_edge(clk_i) then\n      q_o <= '1';\n    end if;\n  end process;\n  u_adder : entity work.adder\n    port map (\n      addIn  => (others => '0'),\n      addOut => sum_s\n    );\nend architecture;\n";
     // in insert mode on the empty first row, as a terminal pastes
     typ(&mut app, "i");
     app.on_paste(src);
     assert_eq!(app.mode, crate::app::Mode::Normal);
     let text = app.compiled.text.clone();
-    for want in ["-- @brief  packet generation", "entity packet_gen is", "    clk_i  : in    std_logic;", "  main : process (clk_i)", "      crcOut => crc_s", "end architecture"] {
+    for want in ["-- @brief  adds up the lamps", "entity lamp_sum is", "    clk_i  : in    std_logic;", "  main : process (clk_i)", "      addOut => sum_s", "end architecture"] {
         assert!(text.contains(want), "{want:?} in\n{text}");
     }
     assert!(text.lines().count() > 25, "{text}");
@@ -590,14 +590,14 @@ fn pasting_lines_makes_rows() {
     app.cur.ch = 5;
     typ(&mut app, "a");
     app.on_paste("_x\n");
-    assert_eq!(app.field_text(app.cur.row, 0), Some("crc_s_x"));
+    assert_eq!(app.field_text(app.cur.row, 0), Some("sum_s_x"));
     assert_eq!(app.rows.len(), n);
-    // (crc_s -> crc_s_x renamed its use too)
+    // (sum_s -> sum_s_x renamed its use too)
     typ(&mut app, "\x1b");
-    assert!(app.compiled.text.contains("crcOut => crc_s_x"), "{}", app.compiled.text);
+    assert!(app.compiled.text.contains("addOut => sum_s_x"), "{}", app.compiled.text);
     // u: the renaming, the one-line paste, then the whole paste at once
     typ(&mut app, "uuu");
-    assert!(app.compiled.text.trim().is_empty() || !app.compiled.text.contains("entity packet_gen"), "{}", app.compiled.text);
+    assert!(app.compiled.text.trim().is_empty() || !app.compiled.text.contains("entity lamp_sum"), "{}", app.compiled.text);
 }
 
 #[test]

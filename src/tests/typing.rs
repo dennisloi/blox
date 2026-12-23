@@ -323,21 +323,21 @@ begin
   else generate
     x <= z;
   end generate hd_gen;
-  dcu_gen : for i in 0 to 1 generate
-    attribute LOC of dcu_inst : label is \"DCU\" & integer'image(i);
+  lamp_gen : for i in 0 to 1 generate
+    attribute LOC of lamp_inst : label is \"BANK\" & integer'image(i);
   begin
-    dcu_inst : component DCUA
+    lamp_inst : component LEDDRV
       generic map (
-        D_A => \"0b1\"
+        D_I => \"0b1\"
       )
       port map (
-        CH0_HDINP  => hdinp(i),
-        D_FFS_PLOL => open
+        LED_ANODE  => level(i),
+        LED_FAULTS => open
       );
     inner : if c generate
       w <= v;
     end generate inner;
-  end generate dcu_gen;
+  end generate lamp_gen;
 end architecture rtl;
 ";
     let nodes = crate::import::import(src);
