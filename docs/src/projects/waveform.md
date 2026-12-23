@@ -84,7 +84,6 @@ everything is at its cursor:
 | `]v` `[v` (`␣vn` `␣vp`) | the next / previous change of the signal under the cursor; `3]v`: the third |
 | `]c` `[c` | the same of anything in this file but the clocks |
 | `␣vs` | the signal under the cursor, selected in the waveform |
-| `␣vw` | why it has this value ([below](#why-is-it-this)) |
 | `␣vi` | which instance of the entity, which turn of a `for … generate` |
 | `␣vv` (`:values`) | hides them, shows them again |
 
@@ -94,31 +93,3 @@ until `␣vi` chooses another; its generics are those it is given there.
 
 They are the values of the waveform with the code as it is *now*: after a
 change to the code, `␣BS` runs it again and stays at the same time.
-
-## Why is it this?
-
-`␣vw` (`:why`) on a signal, or `W` on the one selected in the waveform, goes
-to the assignment that gave it the value it has at the cursor: through port
-maps, in whichever file it is. The time goes along: for a register to just
-before the clock edge, so that the values next to the code are those it was
-decided with.
-
-```text
-╭ cnt_s 5 → 6 at 105 ns · as it was before the edge ─────╮
-│  IF     state_s = RUN   since 45 ns · state_s is RUN   │
-│  IF     rst_i = 0   since 22 ns · not (rst_i = '1')    │
-│  VALUE  cnt_s = 5   since 95 ns                        │
-```
-
-The list has what the value comes from: what the assignment reads (`VALUE`)
-and the conditions around it (`IF`), the latest to change first. `Enter` asks
-the same of that one, and so on back to where it started; the last line (or
-`:why back`) returns. `Esc` stays at the code.
-
-* Of an undefined value (`U`, `X`) the undefined ones come first: `Enter` a
-  few times is where it began.
-* A signal nothing has given a value yet: its declaration, and what each of
-  its assignments waits for (`LATER`).
-* `PERHAPS`: another assignment that may be the one, when a condition needs
-  something the waveform does not have. Those that would give another value
-  are left out.

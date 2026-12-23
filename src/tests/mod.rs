@@ -44,7 +44,6 @@ mod tasks;
 mod testbench;
 mod typing;
 mod wave;
-mod why;
 mod widths;
 
 pub(crate) const TYPED: &str = "library ieee;

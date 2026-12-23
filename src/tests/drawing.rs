@@ -57,16 +57,13 @@ fn with_a_waveform_where_it_is_and_was() {
     assert!(screen(&mut app, 110, 30).contains("any state → IDLE  when rst_i = '1'   never taken in this waveform"), "{}", screen(&mut app, 110, 30));
     key(&mut app, KeyCode::Tab);
     assert!(screen(&mut app, 110, 30).contains("DONE → IDLE  always"));
-    // to the code of it, of a state, and why
+    // to the code of it, of a state
     key(&mut app, KeyCode::Enter);
     assert!(app.states_view.is_none());
     assert_eq!(app.field_text(app.cur.row, 0).as_deref(), Some("state_s"));
     cmd(&mut app, "states drawing");
     typ(&mut app, "gjo");
     assert_eq!(app.field_text(app.cur.row, 0).as_deref(), Some("RUN"));
-    cmd(&mut app, "states drawing");
-    typ(&mut app, "W");
-    assert!(app.picker.as_ref().is_some_and(|p| p.title.starts_with("state_s IDLE → RUN at 45 ns")), "{:?}", app.msg);
 }
 
 const RX: &str = "library ieee;

@@ -64,7 +64,6 @@ them.
 | **Clock crossings** | listed, and made safe with `␣ca`: two registers, pulses, a handshake, a gray code |
 | **Refactoring** | statements to a module of their own with its ports and generics, an instance's module back in its place, renaming |
 | **State machines** | drawn, and with a waveform: where it is, how often it was in each state, the transitions that never came |
-| **Why?** | from a value to the assignment that gave it, with the conditions that held, and back step by step through the files |
 | **What changed** | since a commit, in blocks: a port added, a state removed, a signal renamed; not lines, and not the spacing |
 | **Timing and area** | the slow paths on the rows they start and end at, what each instance takes, each build next to the one before |
 | **Waveform** | VCD, GHW and FST in the terminal: buses, records, states by name, markers that measure |

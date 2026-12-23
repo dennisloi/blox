@@ -422,11 +422,6 @@ impl Eval<'_> {
         }
     }
 
-    /// A signal's value in hexadecimal.
-    pub fn shown_signal(&self, i: usize) -> String {
-        self.wave.value(i, self.k).map_or("?".into(), |v| self.wave.fmt(i, v, 16))
-    }
-
     /// Another value, as if signal `of` had it.
     pub fn shown(&self, v: &V, of: Option<usize>, radix: u32) -> String {
         match v {

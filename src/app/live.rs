@@ -16,24 +16,22 @@ pub struct Live {
     /// `␣vv`
     off: bool,
     /// the instance chosen, by unit
-    pub(super) picked: HashMap<String, String>,
+    picked: HashMap<String, String>,
     /// the iterations chosen, by generate
-    pub(super) turns: HashMap<String, i64>,
+    turns: HashMap<String, i64>,
     /// what the notes were made from
     key: u64,
     notes: Notes,
-    pub(super) seen: Option<Seen>,
-    /// what was asked before (`:why`), to go back to
-    pub(super) asked: Vec<super::why::Ask>,
+    seen: Option<Seen>,
 }
 
 /// The unit in the editor, in the waveform.
-pub(super) struct Seen {
-    pub unit: String,
-    pub scope: Scope,
+struct Seen {
+    unit: String,
+    scope: Scope,
     /// the unit the waveform starts from, and the way from there
-    pub root: String,
-    pub below: String,
+    root: String,
+    below: String,
     /// how many instances of it there are, and which one this is
     of: usize,
     nth: usize,
@@ -47,7 +45,7 @@ impl Live {
 
 impl App {
     /// The waveform, open or closed.
-    pub(super) fn traces(&self) -> Option<&WaveView> {
+    fn traces(&self) -> Option<&WaveView> {
         self.wave.as_ref().or(self.wave_kept.as_ref())
     }
 

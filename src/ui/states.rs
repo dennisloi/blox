@@ -10,7 +10,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Clear, Paragraph};
 use ratatui::Frame;
 
-const KEYS: &str = "j/k state · Tab its transitions · Enter the code · l/h next / previous state in the waveform · W why · m next machine · HJKL ^d/^u move · q close";
+const KEYS: &str = "j/k state · Tab its transitions · Enter the code · l/h next / previous state in the waveform · m next machine · HJKL ^d/^u move · q close";
 
 pub(super) fn draw_states(f: &mut Frame, app: &mut App, area: Rect) {
     app.hints.insert("states", KEYS.to_string());

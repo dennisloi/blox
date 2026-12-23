@@ -192,12 +192,6 @@ impl App {
             }
             KeyCode::Char(c @ ('l' | 'h')) => self.states_step(c == 'l'),
             KeyCode::Right | KeyCode::Left => self.states_step(k.code == KeyCode::Right),
-            KeyCode::Char('W') => {
-                let Some(signal) = v.seen.as_ref().map(|s| s.signal) else { return self.error("no waveform of it (␣BS simulates, :wave <file> opens one)") };
-                if let Some(a) = self.ask_here(signal) {
-                    self.why_of(a, true);
-                }
-            }
             KeyCode::Enter | KeyCode::Char('o') => {
                 let row = match v.arrow {
                     Some(a) => v.arrows[a].rows[0],

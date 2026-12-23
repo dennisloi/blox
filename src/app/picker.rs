@@ -49,8 +49,6 @@ pub enum PickAct {
     Leader(String),
     /// The block at a path of a file.
     Block(std::path::PathBuf, crate::doc::Path),
-    /// Why a signal is what it is at a sample (`:why`).
-    Why(super::why::Ask),
 }
 
 #[derive(Clone, Debug)]
@@ -71,8 +69,6 @@ pub struct Picker {
     pub fuzzy: bool,
     /// rows on screen (set by the drawing)
     pub page: usize,
-    /// at the bottom, as high as its items: the code stays in sight
-    pub low: bool,
 }
 
 /// How well `w` matches `label` / `detail`: lower is better, None = no match.
@@ -208,7 +204,7 @@ impl App {
             return;
         }
         self.popup = None;
-        self.picker = Some(Picker { title: title.to_string(), items, filter: LineEdit::default(), sel: 0, fuzzy: false, page: 10, low: false });
+        self.picker = Some(Picker { title: title.to_string(), items, filter: LineEdit::default(), sel: 0, fuzzy: false, page: 10 });
     }
 
     pub(super) fn picker_key(&mut self, k: KeyEvent) {
@@ -251,7 +247,6 @@ impl App {
             PickAct::Prompt(c) => self.prompt_command(&c),
             PickAct::Leader(keys) => self.run_leader(&keys),
             PickAct::Block(f, p) => self.go_to_block(&f, &p),
-            PickAct::Why(a) => self.why_of(a, true),
         }
     }
 

@@ -136,12 +136,7 @@ pub(super) fn draw_picker(f: &mut Frame, app: &mut App) {
     let screen = f.area();
     let w = (screen.width * 7 / 10).max(40).min(screen.width);
     let h = (screen.height * 6 / 10).max(8).min(screen.height);
-    let mut rect = Rect::new(screen.x + (screen.width - w) / 2, screen.y + (screen.height - h) / 3, w, h);
-    if p.low {
-        let h = (p.items.len() as u16 + 4).min(screen.height * 4 / 10).max(6).min(screen.height);
-        rect = Rect { y: screen.height.saturating_sub(h + 2), height: h, ..rect };
-    }
-    let h = rect.height;
+    let rect = Rect::new(screen.x + (screen.width - w) / 2, screen.y + (screen.height - h) / 3, w, h);
     let vis = p.visible();
     let list_h = (h as usize).saturating_sub(4);
     p.page = list_h.max(2) - 1;

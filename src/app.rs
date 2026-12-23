@@ -57,7 +57,6 @@ pub mod run;
 pub mod search;
 pub mod live;
 pub mod statesview;
-pub mod why;
 pub mod simulate;
 pub mod sources;
 mod states;

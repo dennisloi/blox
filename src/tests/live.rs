@@ -16,18 +16,18 @@ pub(super) fn seen(tag: &str, file: &str, wave: &str) -> App {
 }
 
 /// What is after the code on the rows with `text`.
-pub(super) fn notes(app: &mut App, text: &str) -> Vec<String> {
+fn notes(app: &mut App, text: &str) -> Vec<String> {
     let s = screen(app, 150, 90);
     s.lines().filter_map(|l| l.split_once(text)).map(|(_, r)| r.trim_end_matches(['│', ' ']).trim().to_string()).collect()
 }
 
 /// To the first row with `text` in it, its field `field`.
-pub(super) fn on(app: &mut App, text: &str, field: usize) {
+fn on(app: &mut App, text: &str, field: usize) {
     let row = (0..app.rows.len()).find(|&r| (0..app.nfields(r)).any(|f| app.field_text(r, f).is_some_and(|t| t.contains(text)))).unwrap_or_else(|| panic!("no {text}"));
     (app.cur.row, app.cur.field, app.cur.ch) = (row, field, 0);
 }
 
-pub(super) fn time(app: &App) -> String {
+fn time(app: &App) -> String {
     let w = app.wave_kept.as_ref().or(app.wave.as_ref()).unwrap();
     w.raw.time(w.cursor).unwrap()
 }
@@ -161,4 +161,22 @@ fn values_in_a_long_file_are_quick() {
     let each = from.elapsed() / 20;
     println!("{each:?} for {} rows", app.rows.len());
     assert!(app.wave_kept.as_ref().unwrap().cursor >= 20 && each.as_millis() < 250, "{each:?}");
+}
+
+/// The waveform has no signal in the generate: its turns are those of its
+/// range.
+#[test]
+fn a_generate_without_signals_of_its_own() {
+    let d = tmpdir("live-generate");
+    let f = d.join("pick.vhd");
+    std::fs::write(&f, "library ieee;\nuse ieee.std_logic_1164.all;\nentity pick is\n  port (d_i : in std_logic_vector(2 downto 1); q_o : out std_logic_vector(2 downto 1));\nend entity pick;\narchitecture rtl of pick is\nbegin\n  bits : for i in 1 to 2 generate\n    q_o(i) <= d_i(i);\n  end generate bits;\nend architecture rtl;\n").unwrap();
+    let mut app = App::new(Some(f.display().to_string()));
+    app.autosave = false;
+    let mut w = crate::wave::WaveData { signals: vec![("d_i".into(), 2), ("q_o".into(), 2)], ..Default::default() };
+    w.push(crate::wave::Row { t: 0, v: vec![1, 1], ..Default::default() });
+    app.open_wave(w);
+    typ(&mut app, "$q");
+    assert_eq!((notes(&mut app, "for i in 1 to 2 generate"), notes(&mut app, "q_o(i) <= d_i(i);")), (vec!["i = 1".to_string()], vec!["= 1".to_string()]));
+    cmd(&mut app, "values turn bits 2");
+    assert_eq!((notes(&mut app, "for i in 1 to 2 generate"), notes(&mut app, "q_o(i) <= d_i(i);")), (vec!["i = 2".to_string()], vec!["= 0".to_string()]));
 }

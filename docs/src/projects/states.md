@@ -57,4 +57,3 @@ the one the values next to the code are of (`␣vi`).
 | Key | |
 |---|---|
 | `l` `h` | the next / previous change of state; the waveform's cursor goes along |
-| `W` | why it went there ([Why is it this?](waveform.md#why-is-it-this)) |

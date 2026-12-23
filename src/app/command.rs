@@ -267,7 +267,6 @@ impl App {
             },
             "usage" => self.show_usage(),
             "builds" => self.show_builds(arg),
-            "why" => if arg == Some("back") { self.why_back() } else { self.why() },
             "program" => self.program(arg),
             "wave" | "vcd" => self.wave_command(arg),
             "task" => match arg {
