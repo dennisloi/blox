@@ -189,8 +189,15 @@ pub(crate) fn temp() -> PathBuf {
     dir.clone()
 }
 
+/// For a folder that no other has: tests run at the same time, and two may
+/// give theirs the same name.
+fn own() -> String {
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    format!("{}-{}", std::process::id(), NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
+}
+
 pub(crate) fn tmpdir(tag: &str) -> std::path::PathBuf {
-    let d = temp().join(format!("blox-{tag}-{}", std::process::id()));
+    let d = temp().join(format!("blox-{tag}-{}", own()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     d
@@ -291,7 +298,7 @@ pub(crate) const TWO_UNITS: &str = "library ieee;\nuse ieee.std_logic_1164.all;\
 
 /// A project folder in the temp dir.
 pub(crate) fn fixture(name: &str) -> PathBuf {
-    let root = temp().join(format!("blox-ide-{}-{name}", std::process::id()));
+    let root = temp().join(format!("blox-ide-{}-{name}", own()));
     let _ = std::fs::remove_dir_all(&root);
     let w = |rel: &str, text: &str| {
         let p = root.join(rel);
