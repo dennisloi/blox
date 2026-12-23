@@ -280,10 +280,21 @@ impl State {
 }
 
 fn worker(rx: Receiver<Req>, tx: Sender<Resp>) {
-    let _ = tx.send(Resp::Status("vhdl_lang: loading std libraries…".into()));
+    // (in the tests one after the other: hundreds of megabytes each, and most
+    // are over before it is their turn)
+    #[cfg(test)]
+    let turn = {
+        static LOADING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        LOADING.lock().unwrap_or_else(|e| e.into_inner())
+    };
+    if tx.send(Resp::Status("vhdl_lang: loading std libraries…".into())).is_err() {
+        return;
+    }
     let t0 = Instant::now();
     let Some((project, severities, status, base)) = setup() else { return idle(rx, tx) };
     let mut st = State { project, severities, base, files: Default::default(), sources: std::collections::HashMap::new() };
+    #[cfg(test)]
+    drop(turn);
     let mut first = true;
     loop {
         let Ok(req) = rx.recv() else { return };
