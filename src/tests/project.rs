@@ -356,3 +356,23 @@ fn ports_without_a_pin_are_flagged_in_the_top() {
     other.merge_diags();
     assert!(!other.diags.iter().any(|d| d.msg.contains("no LOCATE")));
 }
+
+/// One more file in vhdl_ls.toml: the rest stays as it is written.
+#[test]
+fn a_file_is_added_to_the_library() {
+    let d = tmpdir("lib-add");
+    let f = d.join("vhdl_ls.toml");
+    let add = |t: &str| {
+        std::fs::write(&f, t).unwrap();
+        crate::project::add_library_file(&f, "src", "b/*.vhd").map(|t| t.unwrap_or("none".into()))
+    };
+    let lines = "# mine\nstandard = \"2008\"\n[libraries]\nsrc.files = [\n  # the top\n  \"top/*.vhd\",\n  \"a/*.vhd\", # used\n]\nother.files = []\n";
+    assert_eq!(add(lines).unwrap(), lines.replace("  \"a/*.vhd\", # used\n", "  \"a/*.vhd\", # used\n  \"b/*.vhd\",\n"));
+    assert_eq!(add("[libraries.src]\nfiles = [\"a.vhd\"]\n").unwrap(), "[libraries.src]\nfiles = [\"a.vhd\", \"b/*.vhd\"]\n");
+    assert_eq!(add("[libraries.src]\nfiles = []\n").unwrap(), "[libraries.src]\nfiles = [\"b/*.vhd\"]\n");
+    // no such library, no file, not TOML
+    assert_eq!(add("[libraries.other]\nfiles = []\n").unwrap(), "none");
+    assert!(add("[libraries.src\n").is_err());
+    std::fs::remove_file(&f).unwrap();
+    assert_eq!(crate::project::add_library_file(&f, "src", "x").unwrap(), None);
+}

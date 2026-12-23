@@ -191,7 +191,7 @@ pub(crate) fn temp() -> PathBuf {
 
 /// For a folder that no other has: tests run at the same time, and two may
 /// give theirs the same name.
-fn own() -> String {
+pub(crate) fn own() -> String {
     static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     format!("{}-{}", std::process::id(), NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
 }

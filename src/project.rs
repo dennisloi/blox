@@ -406,6 +406,32 @@ pub fn set_library_files(f: &Path, library: &str, pats: &[String]) -> Result<Str
     Ok(doc.to_string())
 }
 
+/// The same with one more after those it has, laid out as they are. None:
+/// there is no such file, or no list in it, and so nothing to add to.
+#[allow(dead_code)]
+pub fn add_library_file(f: &Path, library: &str, pat: &str) -> Result<Option<String>, String> {
+    use toml_edit::{DocumentMut, Value};
+    let Some(old) = crate::vhdfile::if_there(f)? else { return Ok(None) };
+    let mut doc: DocumentMut = old.parse().map_err(|e| format!("{} is not written, it cannot be read as it is: {e}", f.display()))?;
+    let list = doc.get_mut("libraries").and_then(|l| l.get_mut(library)).and_then(|l| l.get_mut("files")).and_then(|l| l.as_array_mut());
+    let Some(list) = list else { return Ok(None) };
+    let mut v = Value::from(pat);
+    // a comment after the last one stays there
+    let end = list.trailing().as_str().unwrap_or("").to_string();
+    let (after, end) = end.rsplit_once('\n').filter(|e| e.0.contains('#')).map_or((String::new(), None), |(a, e)| (a.to_string(), Some(format!("\n{e}"))));
+    match list.iter().last().and_then(|l| l.decor().prefix()).and_then(|p| p.as_str()) {
+        // (what is before the last one: a comment there is that one's)
+        Some(p) if p.contains('\n') => v.decor_mut().set_prefix(format!("{after}\n{}", p.rsplit('\n').next().unwrap_or(""))),
+        _ if !list.is_empty() => v.decor_mut().set_prefix(" "),
+        _ => {}
+    }
+    if let (Some(end), true) = (end, v.decor().prefix().and_then(|p| p.as_str()).is_some_and(|p| p.contains('\n'))) {
+        list.set_trailing(end);
+    }
+    list.push_formatted(v);
+    Ok(Some(doc.to_string()))
+}
+
 /// `target` relative to `base` (`../libs/x`).
 fn pathdiff(target: &Path, base: &Path) -> String {
     let t: Vec<_> = target.components().collect();
