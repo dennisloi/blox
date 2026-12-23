@@ -1,0 +1,31 @@
+[package]
+name = "blox"
+version = "0.2.0-alpha"
+edition = "2021"
+rust-version = "1.87"
+license = "MIT"
+repository = "https://github.com/dennisloi/blox"
+description = "A structural (block based) VHDL IDE in the terminal, for FPGA projects"
+
+[dependencies]
+ratatui = "0.29"
+vhdl_lang = "0.88"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+regex = "1"
+toml = "0.8"
+# vhdl_ls.toml is changed in place: its comments stay (the version toml has)
+toml_edit = "0.22"
+glob = "0.3"
+unicode-width = "0.2"
+
+[lints.clippy]
+# tuples of rows and columns, named where they are used
+type_complexity = "allow"
+# grids and token ranges: the index is what the loop is about
+needless_range_loop = "allow"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

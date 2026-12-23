@@ -1,0 +1,49 @@
+# The tests and clippy.
+#
+# Only started by hand (Actions → tests → Run workflow): the tests are run
+# locally for now. For every push and pull request, add `push:` and
+# `pull_request:` under `on:`.
+name: tests
+
+on:
+  workflow_dispatch:
+
+# a newer run of the same branch replaces the one before
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CARGO_TERM_COLOR: always
+      # the tests start an analysis each: the dependencies optimised, or
+      # they spend their time in vhdl_lang
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy
+          rustup default stable
+          rustc --version
+
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-
+
+      - name: Tests
+        run: cargo test --locked --config 'profile.dev.package."*".opt-level=2'
+
+      - name: Clippy
+        run: cargo clippy --locked --all-targets --config 'profile.dev.package."*".opt-level=2' -- -D warnings

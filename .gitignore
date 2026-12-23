@@ -1,0 +1,7 @@
+/target
+# :report output (screens of the projects worked on)
+/reports
+*.blox.bak
+/docs/book
+# blox's own log (src/log.rs)
+/logs
