@@ -17,7 +17,7 @@
 use super::line::{LineEdit, LineKey};
 use super::views::ViewId;
 use super::App;
-use crate::wave::WaveData;
+use crate::wave::{Val, WaveData};
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -82,7 +82,7 @@ pub struct WaveSearch {
     /// the signal's name (its row may move when a bus is opened)
     pub sig: String,
     pub text: String,
-    pub value: u128,
+    pub value: Val,
 }
 
 impl WaveView {
@@ -97,27 +97,22 @@ impl WaveView {
     pub fn set_data(&mut self, raw: WaveData) {
         let mut signals = Vec::new();
         let mut bit_of = Vec::new();
-        // shown row -> (raw signal, bit)
-        let mut map: Vec<(usize, Option<usize>)> = Vec::new();
-        for (i, (name, width)) in raw.signals.iter().enumerate() {
+        let mut traces = Vec::new();
+        for ((name, width), t) in raw.signals.iter().zip(raw.traces.iter().map(Some).chain(std::iter::repeat(None))) {
+            let t = t.cloned().unwrap_or_default();
             signals.push((name.clone(), *width));
             bit_of.push(None);
-            map.push((i, None));
+            traces.push(t.clone());
             if *width > 1 && self.open.contains(name) {
                 for b in (0..(*width).min(128)).rev() {
                     signals.push((format!("{name}[{b}]"), 1));
                     bit_of.push(Some(b));
-                    map.push((i, Some(b)));
+                    traces.push(std::sync::Arc::new(t.bit(b)));
                 }
             }
         }
-        let samples = raw
-            .samples
-            .iter()
-            .map(|s| crate::wave::Sample { v: map.iter().map(|&(i, b)| s.v.get(i).map(|x| b.map(|b| (x >> b) & 1).unwrap_or(*x)).unwrap_or(0)).collect(), ..s.clone() })
-            .collect();
         // a bit of a state is a plain bit
-        self.data = WaveData { signals, samples, note: raw.note.clone(), source: raw.source.clone(), enums: raw.enums.clone() };
+        self.data = WaveData { signals, traces, samples: raw.samples.clone(), note: raw.note.clone(), source: raw.source.clone(), enums: raw.enums.clone(), fs: raw.fs };
         self.bit_of = bit_of;
         self.raw = raw;
     }
@@ -152,7 +147,9 @@ impl WaveView {
             return format!("{mark}{name}");
         }
         // the ends of the path, shortest first: `s`, `inst/s`, `top/inst/s`
-        let seps: Vec<usize> = name.char_indices().filter(|(_, c)| *c == '/' || *c == '.').map(|(k, _)| k).collect();
+        // (in a simulation's a `.` is a record's)
+        let dots = self.data.fs.is_none();
+        let seps: Vec<usize> = name.char_indices().filter(|(_, c)| *c == '/' || (dots && *c == '.')).map(|(k, _)| k).collect();
         for &k in seps.iter().rev() {
             let end = &name[k + 1..];
             let shared = self.raw.signals.iter().any(|(n, _)| n != name && (n == end || n.ends_with(&format!("/{end}")) || n.ends_with(&format!(".{end}"))));
@@ -227,13 +224,26 @@ impl WaveView {
 
     /// `text` as a value of signal `i`: a state's name, `0x..` `0b..` `0d..`,
     /// or digits in the signal's radix.
-    pub fn parse_value(&self, i: usize, text: &str) -> Option<u128> {
+    pub fn parse_value(&self, i: usize, text: &str) -> Option<Val> {
         let (name, width) = self.data.signals.get(i)?;
         let t = text.trim();
         if let Some(l) = self.data.enums.get(name) {
             if let Some(k) = l.iter().position(|x| x.eq_ignore_ascii_case(t)) {
-                return Some(k as u128);
+                return Some(Val::Bits(k as u128));
             }
+        }
+        let integer = |v: &Val| matches!(v, Val::Int(_));
+        if self.data.traces.get(i).is_some_and(|t| t.iter().next().is_some_and(|(_, v)| integer(v))) {
+            return t.parse().ok().map(Val::Int);
+        }
+        // a name or a number as the simulator wrote it
+        if let Some(v) = self.data.traces.get(i).and_then(|x| x.iter().map(|(_, v)| v).find(|v| matches!(v, Val::Text(x) if x.eq_ignore_ascii_case(t)))) {
+            return Some(v.clone());
+        }
+        // `U`, `XX`: all of them
+        let mut undefined = t.chars().map(|c| c.to_ascii_uppercase());
+        if let Some(c) = undefined.next().filter(|c| "UXZW-".contains(*c) && undefined.all(|d| d == *c)) {
+            return Some(Val::Text(c.to_string().repeat(*width).into()));
         }
         let low = t.to_ascii_lowercase().replace('_', "");
         let (digits, radix) = if let Some(h) = low.strip_prefix("0x") {
@@ -247,16 +257,14 @@ impl WaveView {
         } else {
             (low.clone(), self.radix_of(i))
         };
-        u128::from_str_radix(&digits, radix).ok()
+        u128::from_str_radix(&digits, radix).ok().map(Val::Bits)
     }
 
     /// Where the searched value starts on its signal: (row, first samples).
     pub fn search_hits(&self) -> Option<(usize, Vec<usize>)> {
         let s = self.search.as_ref()?;
         let i = self.data.signals.iter().position(|x| x.0 == s.sig)?;
-        let v = |k: usize| self.data.samples.get(k).and_then(|x| x.v.get(i).copied());
-        let hits = (0..self.data.samples.len()).filter(|&k| v(k) == Some(s.value) && (k == 0 || v(k - 1) != Some(s.value))).collect();
-        Some((i, hits))
+        Some((i, self.data.traces[i].iter().filter(|(_, v)| **v == s.value).map(|(k, _)| k).collect()))
     }
 
     /// n / N with a search: the next / previous place it starts.
@@ -278,22 +286,13 @@ impl WaveView {
     }
 
     fn jump_change(&mut self, fwd: bool) {
-        let s = &self.data.samples;
-        if s.is_empty() {
-            return;
-        }
-        let i = self.sel;
-        let v = s[self.cursor].v.get(i).copied();
-        let found = if fwd { (self.cursor + 1..s.len()).find(|&k| s[k].v.get(i).copied() != v) } else { (0..self.cursor).rev().find(|&k| s[k].v.get(i).copied() != s[self.cursor].v.get(i).copied()) };
-        if let Some(k) = found {
-            self.cursor = if fwd {
-                k
-            } else {
-                // start of that run
-                let w = s[k].v.get(i).copied();
-                (0..=k).rev().take_while(|&j| s[j].v.get(i).copied() == w).last().unwrap_or(k)
-            };
-        }
+        let Some(t) = self.data.traces.get(self.sel) else { return };
+        let to = match fwd {
+            true => t.next(self.cursor),
+            // where the value before this one began
+            false => t.since(self.cursor).and_then(|k| k.checked_sub(1)).map(|k| t.since(k).unwrap_or(k)),
+        };
+        self.cursor = to.unwrap_or(self.cursor);
     }
 }
 
@@ -334,28 +333,46 @@ impl App {
     /// An enumeration shows its literals, an integer its value in decimal
     /// (from the VHDL, by the signal's path).
     pub(crate) fn wave_types(&mut self) {
+        use crate::values::{of, Values};
         let top = self.ws.top_or_guess().unwrap_or_default();
         let Some(w) = self.wave.as_ref() else { return };
-        let names: Vec<String> = w.raw.signals.iter().map(|s| s.0.clone()).collect();
+        let (names, simulated): (Vec<String>, bool) = (w.raw.signals.iter().map(|s| s.0.clone()).collect(), w.raw.fs.is_some());
         let idx = self.ws.index();
-        let mut enums = Vec::new();
-        let mut ints = Vec::new();
-        for n in names {
-            // a VCD may write `.` for `/`
-            match crate::values::of(idx, &top, &n.replace('.', "/")) {
-                Some(crate::values::Values::Names(l)) => enums.push((n, l)),
-                Some(crate::values::Values::Integer) => ints.push(n),
+        // of a simulation: from the testbench on; else a VCD may write `.`
+        // for `/`
+        let kind = |n: &str| match n.split_once('/').filter(|_| simulated) {
+            Some((root, rest)) => of(idx, &root.to_ascii_lowercase(), rest),
+            None => of(idx, &top, &n.replace('.', "/")),
+        };
+        let kinds: Vec<Option<Values>> = names.iter().map(|n| kind(n)).collect();
+        // (GHDL has the literals in lower case)
+        let spelled = |l: &Vec<String>| l.iter().map(|x| idx.spelling.get(x).unwrap_or(x).clone()).collect();
+        let written: Vec<(String, Vec<String>)> = w.raw.enums.iter().map(|(n, l)| (n.clone(), spelled(l))).collect();
+        let Some(w) = self.wave.as_mut() else { return };
+        let mut raw = std::mem::take(&mut w.raw);
+        raw.enums.extend(written);
+        for (i, (n, k)) in names.into_iter().zip(kinds).enumerate() {
+            match k {
+                Some(Values::Names(l)) => {
+                    // (a simulator that writes the names: their positions)
+                    let position = |v: &Val| match v {
+                        Val::Text(t) => l.iter().position(|x| x.eq_ignore_ascii_case(t)).map_or_else(|| v.clone(), |p| Val::Bits(p as u128)),
+                        v => v.clone(),
+                    };
+                    if let Some(t) = raw.traces.get_mut(i).filter(|t| t.iter().any(|(_, v)| matches!(v, Val::Text(_)))) {
+                        *t = std::sync::Arc::new(t.map(position));
+                        raw.signals[i].1 = (usize::BITS - (l.len() - 1).leading_zeros()).max(2) as usize;
+                    }
+                    // (as the design writes them)
+                    raw.enums.insert(n, l);
+                }
+                Some(Values::Integer) => {
+                    w.radixes.entry(n).or_insert(10);
+                }
                 None => {}
             }
         }
-        let Some(w) = self.wave.as_mut() else { return };
-        for (n, l) in enums {
-            w.raw.enums.entry(n.clone()).or_insert_with(|| l.clone());
-            w.data.enums.entry(n).or_insert(l);
-        }
-        for n in ints {
-            w.radixes.entry(n).or_insert(10);
-        }
+        w.set_data(raw);
     }
 
     /// The measurement: A→B, or A (or B) → the cursor; samples, and the
@@ -368,6 +385,10 @@ impl App {
             [None, None] => return None,
         };
         let n = to as i64 - from as i64;
+        if let (Some(fs), Some(a), Some(b)) = (w.data.fs, w.data.samples.get(from), w.data.samples.get(to)) {
+            let ns = (b.t as f64 - a.t as f64) * fs as f64 / 1e6;
+            return Some(format!("{what} {}{}", if ns > 0.0 { "+" } else { "" }, crate::wave::fmt_ns(ns)));
+        }
         let samples = format!("{what} {n:+} sample{}", if n.abs() == 1 { "" } else { "s" });
         Some(match w.clk_mhz {
             Some(f) => {
@@ -399,7 +420,7 @@ impl App {
                 if let (true, Some(p)) = (f.is_relative() && !f.exists(), &self.ws.project) {
                     f = p.root.join(f);
                 }
-                match crate::wave::read_vcd(&f) {
+                match crate::wave::read(&f) {
                     Ok(w) => self.open_wave(w),
                     Err(e) => self.error(e),
                 }
@@ -434,7 +455,7 @@ impl App {
     /// VCD. Without a path, the command line opens with one to edit.
     pub(crate) fn save_wave(&mut self, path: Option<&str>, overwrite: bool) {
         let Some(w) = self.wave.as_ref().filter(|w| !w.raw.samples.is_empty()) else {
-            self.error("no waveform to save (:wave <file.vcd> opens one)");
+            self.error("no waveform to save (:wave <file> opens one)");
             return;
         };
         let raw = w.raw.clone();
@@ -530,12 +551,13 @@ impl App {
             KeyCode::Char('y') => {
                 let Some(w) = self.wave.as_ref() else { return };
                 let i = w.sel;
-                let (Some((name, width)), Some(sample)) = (w.data.signals.get(i), w.data.samples.get(w.cursor)) else {
+                let value = w.data.value(i, w.cursor);
+                let Some((name, width)) = w.data.signals.get(i).filter(|_| value.is_some()) else {
                     self.error("no value under the cursor");
                     return;
                 };
                 let radix = if *width == 1 { 2 } else { w.radix_of(i) };
-                let text = w.data.fmt(i, sample.v.get(i).copied().unwrap_or(0), radix);
+                let text = value.map(|v| w.data.fmt(i, v, radix)).unwrap_or_default();
                 let (name, cursor) = (name.clone(), w.cursor);
                 let how = crate::clipboard::copy(&text);
                 let base = match radix {
@@ -543,7 +565,8 @@ impl App {
                     10 => "decimal",
                     _ => "hex",
                 };
-                self.info(format!("copied {name} = {text} ({base}, sample {cursor}) · {how}"));
+                let when = w.data.time(cursor).unwrap_or_else(|| format!("sample {cursor}"));
+                self.info(format!("copied {name} = {text} ({base}, {when}) · {how}"));
                 return;
             }
             KeyCode::Char('w') => return self.save_wave(None, false),
@@ -606,7 +629,7 @@ impl App {
                 w.zoom = match w.zoom {
                     z if z > 1 => z / 2,
                     1 => -2,
-                    z => (z * 2).max(-64),
+                    z => (z * 2).max(-(w.data.samples.len() as i32 / 32).max(64)),
                 };
                 w.off = w.cursor.saturating_sub(w.span() / 2);
             }

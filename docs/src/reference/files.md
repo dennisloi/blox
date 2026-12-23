@@ -12,6 +12,7 @@ Its own files are in `<project>/.blox/`:
 | `project.toml` | the top, the constraints, the bitstream, the commands | you, `:project init` starts it: [Projects](../projects/projects.md) |
 | `board.toml` | the interfaces to the board | `␣Bi`: [The board setup](../board/setup.md) |
 | `warnings.toml` | build warnings the project ignores | `i` in the log, `:warnings`: [The log](../projects/log.md) |
+| `sim/` | the simulations: the commands, what they compiled, the waveforms. It can be deleted, and git does not see it | `:simulate`: [Simulating](../projects/building.md#simulating) |
 | `addons/` | board addons for this project only (`blox-board-<name>`) | you: [Board addons](../board/addons.md) |
 
 A file of these that blox cannot read (a typo in it, no permission) is said,

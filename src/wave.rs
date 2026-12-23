@@ -1,29 +1,183 @@
-//! Waveforms: the samples of a VCD file, or those an addon captured (bits
-//! written one per variable, `cnt[0]` .. `cnt[15]`, are put back together
-//! into buses).
+//! Waveforms: what a simulation or a capture saw. Each signal has the places
+//! where it changes, not a value for every moment: a long simulation fits.
+//! [`vcd`] and [`ghw`] read the files simulators write.
 
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
-#[derive(Clone, Debug, Default)]
+mod ghw;
+mod vcd;
+
+pub use vcd::{read_vcd, write_vcd};
+
+/// A moment: a clock of a capture, or a time at which a simulation changed
+/// something.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Sample {
-    /// time in sample clocks
+    /// in sample clocks, or in units of [`WaveData::fs`]
     pub t: u64,
     /// segment (trigger) number
+    pub seg: usize,
+    pub trig: bool,
+}
+
+/// A sample with a value for each signal, for [`WaveData::push`].
+#[derive(Clone, Debug, Default)]
+#[allow(dead_code)] // (for the addons that capture)
+pub struct Row {
+    pub t: u64,
     pub seg: usize,
     pub trig: bool,
     /// one value per signal (wider signals are truncated to 128 bits)
     pub v: Vec<u128>,
 }
 
+/// What a signal is at one moment.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Val {
+    /// every bit known; the position in an enumeration
+    Bits(u128),
+    Int(i64),
+    /// as the simulator says it: `UU0X`, more than 128 bits, a state's name,
+    /// a real number
+    Text(Box<str>),
+}
+
+/// What std_logic has beside 0 and 1.
+fn is_logic(c: char) -> bool {
+    matches!(c, '0' | '1' | 'U' | 'X' | 'Z' | 'W' | 'L' | 'H' | '-')
+}
+
+impl Val {
+    /// Of the bits as a simulator writes them, the first the leftmost.
+    pub fn of_logic(text: &str) -> Val {
+        let mut v = 0u128;
+        for c in text.chars() {
+            let bit = match c {
+                '0' | 'L' | 'l' => 0,
+                '1' | 'H' | 'h' => 1,
+                _ => return Val::Text(text.to_ascii_uppercase().into()),
+            };
+            if v >> 127 != 0 {
+                return Val::Text(text.into());
+            }
+            v = v << 1 | bit;
+        }
+        Val::Bits(v)
+    }
+
+    pub fn bits(&self) -> Option<u128> {
+        match self {
+            Val::Bits(v) => Some(*v),
+            Val::Int(n) => u128::try_from(*n).ok(),
+            Val::Text(_) => None,
+        }
+    }
+
+    /// The bits, leftmost first, when it is made of them.
+    pub fn logic(&self, width: usize) -> Option<String> {
+        match self {
+            Val::Bits(v) => Some(format!("{v:0width$b}")),
+            Val::Text(t) if !t.is_empty() && t.chars().all(is_logic) => Some(t.to_string()),
+            _ => None,
+        }
+    }
+
+    /// One of its bits (0 the rightmost).
+    pub fn bit(&self, b: usize) -> Val {
+        match self {
+            Val::Bits(v) => Val::Bits(if b < 128 { v >> b & 1 } else { 0 }),
+            Val::Int(n) => Val::Bits((n >> b.min(63) & 1) as u128),
+            Val::Text(t) => {
+                let c = t.len().checked_sub(b + 1).and_then(|k| t.get(k..k + 1)).unwrap_or("X");
+                Val::of_logic(c)
+            }
+        }
+    }
+}
+
+/// A signal's values: from which sample on it has which.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Trace {
+    at: Vec<u32>,
+    val: Vec<Val>,
+}
+
+impl Trace {
+    /// From sample `k` on (not before the last one given).
+    pub fn set(&mut self, k: usize, v: Val) {
+        if self.at.last() == Some(&(k as u32)) {
+            self.at.pop();
+            self.val.pop();
+        }
+        if self.val.last() != Some(&v) {
+            self.at.push(k as u32);
+            self.val.push(v);
+        }
+    }
+
+    /// Which of its values it has at sample `k`.
+    fn nth(&self, k: usize) -> Option<usize> {
+        self.at.partition_point(|a| *a as usize <= k).checked_sub(1)
+    }
+
+    pub fn get(&self, k: usize) -> Option<&Val> {
+        self.nth(k).map(|n| &self.val[n])
+    }
+
+    /// Since which sample it has the value it has at `k`.
+    pub fn since(&self, k: usize) -> Option<usize> {
+        self.nth(k).map(|n| self.at[n] as usize)
+    }
+
+    /// Its first change after sample `k`.
+    pub fn next(&self, k: usize) -> Option<usize> {
+        self.at.get(self.nth(k).map_or(0, |n| n + 1)).map(|a| *a as usize)
+    }
+
+    /// How often it changes at these samples.
+    pub fn changes(&self, at: std::ops::Range<usize>) -> usize {
+        let before = |k: usize| self.at.partition_point(|a| (*a as usize) < k);
+        // (the first value is no change)
+        before(at.end.max(at.start)).max(1) - before(at.start).max(1)
+    }
+
+    pub fn iter(&self) -> impl DoubleEndedIterator<Item = (usize, &Val)> {
+        self.at.iter().map(|a| *a as usize).zip(&self.val)
+    }
+
+    /// Each of its values made into another.
+    pub fn map(&self, f: impl Fn(&Val) -> Val) -> Trace {
+        let mut out = Trace::default();
+        self.iter().for_each(|(k, v)| out.set(k, f(v)));
+        out
+    }
+
+    /// One bit of each of its values.
+    pub fn bit(&self, b: usize) -> Trace {
+        self.map(|v| v.bit(b))
+    }
+
+    /// The samples have other numbers.
+    fn moved(&mut self, to: impl Fn(usize) -> usize) {
+        self.at.iter_mut().for_each(|a| *a = to(*a as usize) as u32);
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct WaveData {
+    /// name (its path, `/` between the instances) and width
     pub signals: Vec<(String, usize)>,
     pub samples: Vec<Sample>,
+    /// the values of each signal (names of one net share theirs)
+    pub traces: Vec<Arc<Trace>>,
     pub note: String,
     pub source: Option<PathBuf>,
     /// signals whose values are an enumeration's positions: name -> literals
     pub enums: std::collections::HashMap<String, Vec<String>>,
+    /// of a simulation: the femtoseconds in one unit of the samples' `t`
+    /// (they are the moments something changed at, not evenly apart)
+    pub fs: Option<u64>,
 }
 
 impl WaveData {
@@ -31,13 +185,41 @@ impl WaveData {
         self.samples.iter().position(|s| s.trig)
     }
 
-    /// `value` of signal `i` in `radix` (2, 10, 16).
-    pub fn fmt(&self, i: usize, v: u128, radix: u32) -> String {
+    /// One more sample.
+    #[allow(dead_code)] // (for the addons that capture)
+    pub fn push(&mut self, r: Row) {
+        let k = self.samples.len();
+        self.samples.push(Sample { t: r.t, seg: r.seg, trig: r.trig });
+        self.traces.resize_with(self.signals.len().max(r.v.len()), Default::default);
+        for (t, v) in self.traces.iter_mut().zip(r.v) {
+            Arc::make_mut(t).set(k, Val::Bits(v));
+        }
+    }
+
+    /// Signal `i` at sample `k`.
+    pub fn value(&self, i: usize, k: usize) -> Option<&Val> {
+        self.traces.get(i).filter(|_| k < self.samples.len()).and_then(|t| t.get(k))
+    }
+
+    /// Every signal at sample `k` (0: not known).
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub fn row(&self, k: usize) -> Vec<u128> {
+        (0..self.signals.len()).map(|i| self.value(i, k).and_then(Val::bits).unwrap_or(0)).collect()
+    }
+
+    /// A value of signal `i` in `radix` (2, 10, 16).
+    pub fn fmt(&self, i: usize, v: &Val, radix: u32) -> String {
+        let w = self.signals.get(i).map(|s| s.1).unwrap_or(1);
+        let v = match v {
+            Val::Text(t) => return if radix == 2 { t.to_string() } else { hex_of_logic(t).unwrap_or_else(|| t.to_string()) },
+            Val::Int(n) if radix == 10 || *n < 0 => return n.to_string(),
+            Val::Int(n) => *n as u128,
+            Val::Bits(v) => *v,
+        };
         // an enumeration: the literal
         if let Some(l) = self.signals.get(i).and_then(|s| self.enums.get(&s.0)) {
             return l.get(v as usize).cloned().unwrap_or_else(|| format!("?{v}"));
         }
-        let w = self.signals.get(i).map(|s| s.1).unwrap_or(1);
         match radix {
             2 => format!("{:0w$b}", v, w = w.min(128)),
             10 => v.to_string(),
@@ -47,250 +229,63 @@ impl WaveData {
             }
         }
     }
+
+    /// The time of sample `k` of a simulation.
+    pub fn time(&self, k: usize) -> Option<String> {
+        let s = self.samples.get(k)?;
+        Some(fmt_ns(s.t as f64 * self.fs? as f64 / 1e6))
+    }
 }
 
-/// What a waveform may hold: samples, and values (samples × signals).
-const MAX_SAMPLES: u64 = 2_000_000;
-const MAX_VALUES: u64 = 64_000_000;
-
-/// Read a VCD file (the subset most simulators and logic analyzers write).
-pub fn read_vcd(path: &Path) -> Result<WaveData, String> {
-    let (text, _) = crate::vhdfile::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    // id -> (name, width)
-    let mut vars: Vec<(String, String, usize)> = Vec::new();
-    // the scope each is in
-    let mut scopes: Vec<String> = Vec::new();
-    let mut scope: Vec<&str> = Vec::new();
-    let mut toks = text.split_whitespace().peekable();
-    let mut timescale_note = String::new();
-    while let Some(t) = toks.next() {
-        match t {
-            "$var" => {
-                let _kind = toks.next();
-                let w: usize = toks.next().and_then(|x| x.parse().ok()).unwrap_or(1);
-                let id = toks.next().unwrap_or("").to_string();
-                let mut name = toks.next().unwrap_or("").to_string();
-                // `name [3:0]` / `name [3]`
-                if let Some(n) = toks.peek() {
-                    if n.starts_with('[') {
-                        name.push_str(n);
-                        toks.next();
-                    }
-                }
-                for x in toks.by_ref() {
-                    if x == "$end" {
-                        break;
-                    }
-                }
-                vars.push((id, name, w));
-                scopes.push(scope.join("/"));
-            }
-            "$scope" => {
-                let words: Vec<&str> = toks.by_ref().take_while(|x| *x != "$end").collect();
-                scope.push(words.last().copied().unwrap_or(""));
-            }
-            "$upscope" => {
-                scope.pop();
-            }
-            "$timescale" => {
-                for x in toks.by_ref() {
-                    if x == "$end" {
-                        break;
-                    }
-                    timescale_note.push_str(x);
-                }
-            }
-            "$enddefinitions" => {
-                for x in toks.by_ref() {
-                    if x == "$end" {
-                        break;
-                    }
-                }
-                break;
-            }
-            _ => {}
-        }
+/// `UUUU00X1` as hexadecimal digits: `U` / `X` / `Z` for four of them, `x`
+/// for a digit that is not known in part.
+fn hex_of_logic(t: &str) -> Option<String> {
+    let c: Vec<char> = t.chars().collect();
+    if c.len() < 2 || !c.iter().all(|c| is_logic(*c)) {
+        return None;
     }
-    // the same name in several scopes (clk of the testbench, clk of the
-    // design): signals of their own, told apart by the scope
-    let mut seen: BTreeMap<&str, std::collections::BTreeSet<&str>> = BTreeMap::new();
-    for ((_, name, _), s) in vars.iter().zip(&scopes) {
-        seen.entry(name).or_default().insert(s);
-    }
-    let twice: Vec<bool> = vars.iter().map(|(_, name, _)| seen[name.as_str()].len() > 1).collect();
-    for ((var, s), twice) in vars.iter_mut().zip(&scopes).zip(twice) {
-        if twice && !s.is_empty() {
-            var.1 = format!("{s}/{}", var.1);
-        }
-    }
-    // bits of one bus: name[i] with width 1 -> one signal
-    let mut groups: BTreeMap<String, Vec<(i64, usize)>> = BTreeMap::new();
-    let mut order: Vec<String> = Vec::new();
-    for (k, (_, name, w)) in vars.iter().enumerate() {
-        let (base, idx) = match (name.find('['), name.ends_with(']')) {
-            (Some(i), true) if *w == 1 => match name[i + 1..name.len() - 1].parse::<i64>() {
-                Ok(n) => (name[..i].to_string(), Some(n)),
-                Err(_) => (name.clone(), None),
-            },
-            _ => (name.clone(), None),
-        };
-        let key = if idx.is_some() { base.clone() } else { name.clone() };
-        if !groups.contains_key(&key) {
-            order.push(key.clone());
-        }
-        groups.entry(key).or_default().push((idx.unwrap_or(-1), k));
-    }
-    // signal index and bit position of every var
-    let mut place: Vec<(usize, usize)> = vec![(0, 0); vars.len()];
-    let mut signals = Vec::new();
-    for (si, key) in order.iter().enumerate() {
-        let g = &groups[key];
-        if g.len() == 1 && g[0].0 < 0 {
-            place[g[0].1] = (si, 0);
-            signals.push((key.clone(), vars[g[0].1].2));
-        } else {
-            let lo = g.iter().map(|x| x.0).min().unwrap_or(0);
-            for &(i, k) in g {
-                place[k] = (si, (i - lo) as usize);
-            }
-            signals.push((key.clone(), g.len()));
-        }
-    }
-    // one net can have several names
-    let mut ids: std::collections::HashMap<&str, Vec<usize>> = Default::default();
-    for (k, v) in vars.iter().enumerate() {
-        ids.entry(v.0.as_str()).or_default().push(k);
-    }
-    let mut cur = vec![0u128; signals.len()];
-    let mut samples: Vec<Sample> = Vec::new();
-    let mut time: Option<u64> = None;
-    let set = |cur: &mut Vec<u128>, k: usize, val: u128, w: usize| {
-        let (si, bit) = place[k];
-        if w == 1 && signals[si].1 > 1 {
-            if bit < 128 {
-                cur[si] = (cur[si] & !(1u128 << bit)) | ((val & 1) << bit);
-            }
-        } else {
-            cur[si] = val;
+    let digit = |d: &[char]| {
+        let known = d.iter().try_fold(0, |v, c| match c {
+            '0' | 'L' => Some(v * 2),
+            '1' | 'H' => Some(v * 2 + 1),
+            _ => None,
+        });
+        match known {
+            Some(v) => char::from_digit(v, 16).unwrap_or('x'),
+            None if d.iter().all(|c| *c == d[0]) => d[0],
+            None => 'x',
         }
     };
-    let mut rest = toks;
-    // a timestamp is a sample when something changes at it (the closing
-    // timestamp of a dump has no changes)
-    let mut changed = false;
-    while let Some(t) = rest.next() {
-        if let Some(n) = t.strip_prefix('#') {
-            let n: u64 = n.parse().unwrap_or(0);
-            if let Some(prev) = time {
-                if n < prev {
-                    return Err(format!("{}: its time goes back, from #{prev} to #{n}", path.display()));
-                }
-                if n != prev && changed {
-                    samples.push(Sample { t: prev, seg: 0, trig: false, v: cur.clone() });
-                    changed = false;
-                }
-            }
-            time = Some(n);
-        } else if let Some(bits) = t.strip_prefix('b').or_else(|| t.strip_prefix('B')) {
-            let id = rest.next().unwrap_or("");
-            let val = u128::from_str_radix(&bits.replace(['x', 'X', 'z', 'Z'], "0"), 2).unwrap_or(0);
-            for &k in ids.get(id).into_iter().flatten() {
-                set(&mut cur, k, val, vars[k].2);
-                changed = true;
-            }
-        } else if t.len() >= 2 && matches!(t.as_bytes()[0], b'0' | b'1' | b'x' | b'X' | b'z' | b'Z') {
-            let val = (t.as_bytes()[0] == b'1') as u128;
-            for &k in ids.get(&t[1..]).into_iter().flatten() {
-                set(&mut cur, k, val, 1);
-                changed = true;
-            }
-        }
-    }
-    if let (Some(prev), true) = (time, changed) {
-        samples.push(Sample { t: prev, seg: 0, trig: false, v: cur.clone() });
-    }
-    // equal time steps -> sample numbers; a `trigger` signal marks the trigger
-    if samples.len() > 1 {
-        let step = samples.windows(2).map(|w| w[1].t - w[0].t).filter(|d| *d > 0).min().unwrap_or(1);
-        let t0 = samples[0].t;
-        // the steps between two changes become samples: not of a simulation
-        // that has a few changes far apart
-        let n = (samples[samples.len() - 1].t - t0) / step + 1;
-        if n > MAX_SAMPLES || n * signals.len().max(1) as u64 > MAX_VALUES {
-            return Err(format!("{}: {n} samples of {} signals, one every {step} × {timescale_note}: too many (it takes the changes of a sampled capture)", path.display(), signals.len()));
-        }
-        let mut filled = Vec::with_capacity(n as usize);
-        for (i, s) in samples.iter().enumerate() {
-            filled.push(Sample { t: (s.t - t0) / step, ..s.clone() });
-            if let Some(next) = samples.get(i + 1) {
-                let mut t = s.t + step;
-                while t < next.t {
-                    filled.push(Sample { t: (t - t0) / step, ..s.clone() });
-                    t += step;
-                }
-            }
-        }
-        samples = filled;
-    }
-    let trig = signals.iter().position(|(n, w)| *w == 1 && (n.eq_ignore_ascii_case("trigger") || n.to_ascii_lowercase().ends_with("_trigger")));
-    if let Some(ti) = trig {
-        if let Some(s) = samples.iter_mut().find(|s| s.v[ti] == 1) {
-            s.trig = true;
-        }
-    }
-    Ok(WaveData { signals, samples, note: format!("{} · timescale {timescale_note}", path.display()), source: Some(path.to_path_buf()), enums: Default::default() })
+    let first = c.len() % 4;
+    let head = (first > 0).then(|| digit(&c[..first]));
+    Some(head.into_iter().chain(c[first..].chunks(4).map(digit)).collect())
 }
 
-/// Write a waveform as a VCD (one timestep per sample; a `trigger` bit marks
-/// the trigger, as `read_vcd` expects).
-pub fn write_vcd(w: &WaveData, path: &Path) -> Result<(), String> {
-    use std::fmt::Write as _;
-    // short identifiers from the printable range VCD allows
-    let id = |mut n: usize| {
-        let mut s = String::new();
-        loop {
-            s.push((b'!' + (n % 94) as u8) as char);
-            n /= 94;
-            if n == 0 {
-                break s;
-            }
-            n -= 1;
-        }
+/// Read a waveform: what a simulator wrote (.vcd, .ghw; .fst with `fst2vcd`)
+/// or a logic analyzer.
+pub fn read(path: &Path) -> Result<WaveData, String> {
+    let mut head = Vec::new();
+    let file = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let _ = std::io::Read::read_to_end(&mut std::io::Read::take(file, 9), &mut head);
+    if head == b"GHDLwave\n" {
+        return ghw::read_ghw(path);
+    }
+    if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("fst")) {
+        return read_fst(path);
+    }
+    read_vcd(path)
+}
+
+fn read_fst(path: &Path) -> Result<WaveData, String> {
+    let to = std::env::temp_dir().join(format!("blox-{}.vcd", std::process::id()));
+    let run = std::process::Command::new("fst2vcd").arg("-f").arg(path).arg("-o").arg(&to).stdin(std::process::Stdio::null()).output();
+    let r = match run {
+        Ok(o) if o.status.success() => read_vcd(&to),
+        Ok(o) => Err(format!("{}: fst2vcd: {}", path.display(), String::from_utf8_lossy(&o.stderr).trim())),
+        Err(_) => Err(format!("{}: an .fst is read with GTKWave's fst2vcd, which is not on the PATH (a .vcd or a .ghw needs nothing)", path.display())),
     };
-    let clean = |n: &str| n.chars().map(|c| if c.is_whitespace() { '_' } else { c }).collect::<String>();
-    let mut o = String::new();
-    let _ = writeln!(o, "$comment {} $end", w.note.replace("$end", ""));
-    let _ = writeln!(o, "$timescale 1 ns $end\n$scope module capture $end");
-    for (i, (name, width)) in w.signals.iter().enumerate() {
-        let _ = writeln!(o, "$var wire {} {} {} $end", width.max(&1), id(i), clean(name));
-    }
-    let trig = id(w.signals.len());
-    let _ = writeln!(o, "$var wire 1 {trig} trigger $end\n$upscope $end\n$enddefinitions $end");
-    let val = |v: u128, width: usize, i: usize| if width <= 1 { format!("{}{}", v & 1, id(i)) } else { format!("b{v:b} {}", id(i)) };
-    let mut prev: Option<&Sample> = None;
-    for s in &w.samples {
-        let mut lines = Vec::new();
-        for (i, (_, width)) in w.signals.iter().enumerate() {
-            let v = s.v.get(i).copied().unwrap_or(0);
-            if prev.map(|p| p.v.get(i).copied().unwrap_or(0) != v).unwrap_or(true) {
-                lines.push(val(v, *width, i));
-            }
-        }
-        if prev.map(|p| p.trig != s.trig).unwrap_or(true) {
-            lines.push(format!("{}{trig}", s.trig as u8));
-        }
-        if !lines.is_empty() {
-            let _ = writeln!(o, "#{}", s.t);
-            for l in lines {
-                let _ = writeln!(o, "{l}");
-            }
-        }
-        prev = Some(s);
-    }
-    if let Some(l) = w.samples.last() {
-        let _ = writeln!(o, "#{}", l.t + 1);
-    }
-    std::fs::write(path, o).map_err(|e| format!("{}: {e}", path.display()))
+    let _ = std::fs::remove_file(&to);
+    r.map(|w| WaveData { note: w.note.replace(&to.display().to_string(), &path.display().to_string()), source: Some(path.to_path_buf()), ..w })
 }
 
 /// The frequency in MHz a clock's name tells: `clk125` / `clk_125m` /
@@ -332,8 +327,13 @@ pub fn mhz_from_name(name: &str) -> Option<f64> {
 
 /// `n` samples at `mhz` as a time (`296 ns`, `1.25 µs`, `3.2 ms`).
 pub fn fmt_time(n: f64, mhz: f64) -> String {
-    let ns = n * 1e3 / mhz;
+    fmt_ns(n * 1e3 / mhz)
+}
+
+/// Nanoseconds as a time.
+pub fn fmt_ns(ns: f64) -> String {
     let (v, unit) = match ns.abs() {
+        x if x < 1.0 && x > 0.0 => (ns * 1e3, "ps"),
         x if x < 1e3 => (ns, "ns"),
         x if x < 1e6 => (ns / 1e3, "µs"),
         x if x < 1e9 => (ns / 1e6, "ms"),

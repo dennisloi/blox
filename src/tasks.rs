@@ -16,6 +16,7 @@ use std::time::Instant;
 pub enum Kind {
     Build,
     Test,
+    Simulation,
     /// programming the board (openFPGALoader, a board addon): run right
     /// after a build, its output goes on in the build's log
     Program,
@@ -118,6 +119,8 @@ impl Default for Tasks {
 struct Rx {
     modelsim: Regex,
     gcc: Regex,
+    /// GHDL running: `f.vhd:12:5:@30ns:(assertion error): …`
+    ghdl: Regex,
     vunit: Regex,
     /// yosys, nextpnr and others: `ERROR: …`, `Warning: …`
     plain: Regex,
@@ -127,7 +130,8 @@ fn rx() -> &'static Rx {
     static R: OnceLock<Rx> = OnceLock::new();
     R.get_or_init(|| Rx {
         modelsim: Regex::new(r"^\*\* (Error|Warning|Fatal|Note)(?: \([^)]*\))?: (?:(\S+?\.vhdl?)\((\d+)\):\s*)?(.*)$").unwrap(),
-        gcc: Regex::new(r"^(\S+?\.(?:vhdl?|lpf|ldc)):(\d+):(?:\d+:)?\s*(error|warning)?:?\s*(.*)$").unwrap(),
+        gcc: Regex::new(r"^(\S+?\.(?:vhdl?|lpf|ldc)):(\d+):(?:\d+:)?\s*(error|warning|note|failure|fatal)?:?\s*(.*)$").unwrap(),
+        ghdl: Regex::new(r"^(\S+?\.vhdl?):(\d+):\d+:(@\S+?):\((?:report|assertion) (note|warning|error|failure)\): (.*)$").unwrap(),
         vunit: Regex::new(r"^(pass|fail|skipped)\s+(\S+)").unwrap(),
         plain: Regex::new(r"^(?i:(error|warning)): (\S.*)$").unwrap(),
     })
@@ -154,10 +158,21 @@ pub fn parse_line(l: &str, at: usize) -> Option<Message> {
             at,
         });
     }
+    let sev = |word: &str| match word {
+        "note" => MSev::Info,
+        "warning" => MSev::Warning,
+        _ => MSev::Error,
+    };
+    if let Some(c) = r.ghdl.captures(l) {
+        let line = c[2].parse::<u32>().unwrap_or(1).saturating_sub(1);
+        return Some(Message { sev: sev(&c[4]), tool: "simulation".into(), file: Some(PathBuf::from(&c[1])), line, msg: format!("{} ({})", c[5].trim(), c[3].trim_start_matches('@')), at });
+    }
     if let Some(c) = r.gcc.captures(l) {
+        // (NVC running: `30ns+0: …`)
+        let running = c[4].split_once('+').is_some_and(|(t, _)| t.starts_with(|c: char| c.is_ascii_digit()) && t.ends_with('s'));
         return Some(Message {
-            sev: if c.get(3).map(|m| m.as_str()) == Some("warning") { MSev::Warning } else { MSev::Error },
-            tool: String::new(),
+            sev: sev(c.get(3).map_or("", |m| m.as_str())),
+            tool: if running { "simulation".into() } else { String::new() },
             file: Some(PathBuf::from(&c[1])),
             line: c[2].parse::<u32>().unwrap_or(1).saturating_sub(1),
             msg: c[4].trim().to_string(),
@@ -531,6 +546,21 @@ pub fn q(s: &str) -> String {
 pub fn which(prog: &str) -> Option<PathBuf> {
     let path = std::env::var_os("PATH")?;
     std::env::split_paths(&path).map(|d| d.join(prog)).find(|p| p.is_file())
+}
+
+/// A program by its name or path: on the PATH, else where the OSS CAD Suite
+/// (GHDL, Yosys, nextpnr …) is usually unpacked.
+pub fn program(name: &str) -> Option<PathBuf> {
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    if name.contains('/') {
+        let p = match (name.strip_prefix("~/"), &home) {
+            (Some(rest), Some(h)) => h.join(rest),
+            _ => PathBuf::from(name),
+        };
+        return p.is_file().then_some(p);
+    }
+    let homes = home.iter().flat_map(|h| ["", "tools", "opt", ".local", ".local/share"].map(|d| h.join(d)));
+    which(name).or_else(|| homes.chain(["/opt", "/usr/local", "/usr/lib"].map(PathBuf::from)).map(|d| d.join("oss-cad-suite/bin").join(name)).find(|p| p.is_file()))
 }
 
 impl Task {

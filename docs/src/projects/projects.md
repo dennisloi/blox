@@ -34,6 +34,10 @@ build = "make"
 test = "python3 run.py"
 clean = "make clean"
 lint = "ghdl -s src/*.vhd"           # any other name: :task lint
+
+[simulation]                         # for :simulate, all optional
+simulator = "ghdl"                   # or "nvc", or a path
+stop = "100 us"                      # the latest time a simulation runs to
 ```
 
 Paths are relative to the project's folder. A file that is not there, a key

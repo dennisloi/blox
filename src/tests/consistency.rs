@@ -228,8 +228,8 @@ fn a_waveform_tells_scopes_apart_and_shows_every_name_of_a_net() {
     std::fs::write(&f, "$timescale 1ns $end\n$scope module tb $end\n$var wire 1 ! clk $end\n$scope module dut $end\n$var wire 1 ! clk_i $end\n$var wire 1 # clk $end\n$upscope $end\n$upscope $end\n$enddefinitions $end\n#0\n0!\n1#\n#1\n1!\n0#\n").unwrap();
     let w = crate::wave::read_vcd(&f).unwrap();
     let names: Vec<&str> = w.signals.iter().map(|s| s.0.as_str()).collect();
-    assert_eq!(names, ["tb/clk", "clk_i", "tb/dut/clk"]);
-    let v: Vec<Vec<u128>> = w.samples.iter().map(|s| s.v.clone()).collect();
+    assert_eq!(names, ["tb/clk", "tb/dut/clk_i", "tb/dut/clk"]);
+    let v: Vec<Vec<u128>> = (0..w.samples.len()).map(|k| w.row(k)).collect();
     assert_eq!(v, [[0, 0, 1], [1, 1, 0]]);
     // a file that goes back in time is not a capture
     std::fs::write(&f, "$var wire 1 ! a $end\n$enddefinitions $end\n#5\n1!\n#2\n0!\n").unwrap();

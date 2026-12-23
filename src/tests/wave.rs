@@ -12,21 +12,21 @@ fn vcd_reader_groups_bits() {
     assert_eq!(w.signals, vec![("c".to_string(), 2), ("trigger".to_string(), 1), ("bus[3:0]".to_string(), 4)]);
     // 0, 20, 40 ns -> samples 0, 1, 2
     assert_eq!(w.samples.len(), 3);
-    assert_eq!(w.samples[0].v, vec![2, 0, 10]);
-    assert_eq!(w.samples[1].v, vec![3, 1, 10]);
-    assert_eq!(w.samples[2].v, vec![1, 1, 1]);
+    assert_eq!(w.row(0), vec![2, 0, 10]);
+    assert_eq!(w.row(1), vec![3, 1, 10]);
+    assert_eq!(w.row(2), vec![1, 1, 1]);
     assert_eq!(w.trigger_index(), Some(1));
 }
 
 #[test]
 fn wave_save_vcd() {
-    use crate::wave::{Sample, WaveData};
+    use crate::wave::{Row, WaveData};
     let root = fixture("wavesave");
     let cfg = root.join(".blox/project.toml");
     let mut app = App::new(Some(cfg.display().to_string()));
     let mut w = WaveData { signals: vec![("top/cnt".into(), 8), ("top/en".into(), 1)], note: "test".into(), ..Default::default() };
     for t in 0..6u64 {
-        w.samples.push(Sample { t, seg: 0, trig: t == 3, v: vec![(t * 3) as u128, (t % 2) as u128] });
+        w.push(Row { t, seg: 0, trig: t == 3, v: vec![(t * 3) as u128, (t % 2) as u128] });
     }
     // no file behind it: written from the samples
     app.open_wave(w.clone());
@@ -38,7 +38,7 @@ fn wave_save_vcd() {
     let back = crate::wave::read_vcd(&f).unwrap();
     assert_eq!(back.signals[..2], w.signals[..]);
     assert_eq!(back.samples.len(), 6);
-    assert_eq!(back.samples.iter().map(|s| s.v[0]).collect::<Vec<_>>(), vec![0, 3, 6, 9, 12, 15]);
+    assert_eq!((0..6).map(|k| back.row(k)[0]).collect::<Vec<_>>(), vec![0, 3, 6, 9, 12, 15]);
     assert_eq!(back.trigger_index(), Some(3));
     // exists: refused, save! replaces
     std::fs::write(&f, "old").unwrap();
@@ -90,12 +90,12 @@ fn clock_frequency_from_names() {
 
 #[test]
 fn wave_markers_measure() {
-    use crate::wave::{Sample, WaveData};
+    use crate::wave::{Row, WaveData};
     let root = fixture("markers");
     let mut app = App::new(Some(root.join(".blox/project.toml").display().to_string()));
     let mut w = WaveData { signals: vec![("top/cnt".into(), 8), ("top/en".into(), 1)], note: "m".into(), ..Default::default() };
     for t in 0..400u64 {
-        w.samples.push(Sample { t, seg: 0, trig: t == 0, v: vec![(t % 256) as u128, (t % 2) as u128] });
+        w.push(Row { t, seg: 0, trig: t == 0, v: vec![(t % 256) as u128, (t % 2) as u128] });
     }
     app.open_wave(w);
     let ctrl = |c| KeyEvent::new(KeyCode::Char(c), KeyModifiers::CONTROL);
@@ -174,7 +174,7 @@ fn wave_sample_clock() {
     let mut app = App::new(None);
     let mut w = crate::wave::WaveData { signals: vec![("cnt".into(), 8), ("pulse".into(), 1)], ..Default::default() };
     for t in 0..100u64 {
-        w.samples.push(crate::wave::Sample { t, seg: 0, trig: t == 20, v: vec![t as u128, (t % 5 == 0) as u128] });
+        w.push(crate::wave::Row { t, seg: 0, trig: t == 20, v: vec![t as u128, (t % 5 == 0) as u128] });
     }
     app.open_wave(w);
     // the drawn sample clock: one ┌┐ per sample (2 columns per sample)
@@ -193,7 +193,7 @@ fn wave_compact_cursor_and_selected_row() {
     let mut app = App::new(None);
     let mut w = crate::wave::WaveData { signals: vec![("cnt".into(), 8), ("pulse".into(), 1), ("state".into(), 3)], ..Default::default() };
     for t in 0..300u64 {
-        w.samples.push(crate::wave::Sample { t, seg: 0, trig: t == 20, v: vec![(t / 7) as u128 & 0xff, (t % 5 == 0) as u128, (t / 11 % 5) as u128] });
+        w.push(crate::wave::Row { t, seg: 0, trig: t == 20, v: vec![(t / 7) as u128 & 0xff, (t % 5 == 0) as u128, (t / 11 % 5) as u128] });
     }
     app.open_wave(w);
     assert_eq!(app.wave.as_ref().unwrap().gap, 0, "compact by default");
@@ -228,7 +228,7 @@ fn wave_styles_and_radix() {
     let mut app = App::new(None);
     let mut w = crate::wave::WaveData { signals: vec![("cnt".into(), 8), ("pulse".into(), 1), ("state".into(), 3)], ..Default::default() };
     for t in 0..300u64 {
-        w.samples.push(crate::wave::Sample { t, seg: 0, trig: t == 20, v: vec![(t / 7) as u128 & 0xff, (t % 5 == 0) as u128, (t / 11 % 5) as u128] });
+        w.push(crate::wave::Row { t, seg: 0, trig: t == 20, v: vec![(t / 7) as u128 & 0xff, (t % 5 == 0) as u128, (t / 11 % 5) as u128] });
     }
     app.open_wave(w);
     let a = screen(&mut app, 110, 14);
@@ -264,7 +264,7 @@ fn wave_open_bus_paths_and_radix_tag() {
     let mut app = App::new(None);
     let mut w = crate::wave::WaveData { signals: vec![("top/u_a/cnt".into(), 4), ("top/u_b/cnt".into(), 4), ("top/u_a/pulse".into(), 1)], ..Default::default() };
     for t in 0..64u64 {
-        w.samples.push(crate::wave::Sample { t, seg: 0, trig: t == 8, v: vec![(t & 0xf) as u128, 0xe, (t % 2) as u128] });
+        w.push(crate::wave::Row { t, seg: 0, trig: t == 8, v: vec![(t & 0xf) as u128, 0xe, (t % 2) as u128] });
     }
     app.open_wave(w);
     // names: the shortest end that tells them apart; p: the full paths
@@ -288,7 +288,7 @@ fn wave_open_bus_paths_and_radix_tag() {
     assert_eq!(v.data.signals.len(), 7);
     assert_eq!(v.data.signals[2].0, "top/u_b/cnt[3]");
     // 0xe = 1110
-    assert_eq!(v.data.samples[0].v[2..6], [1, 1, 1, 0]);
+    assert_eq!(v.data.row(0)[2..6], [1, 1, 1, 0]);
     let s = screen(&mut app, 120, 20);
     assert!(s.contains("▾ top/u_b/cnt") && s.contains("[0]"), "{s}");
     key(&mut app, KeyCode::Char('j'));
@@ -300,14 +300,14 @@ fn wave_open_bus_paths_and_radix_tag() {
 
 #[test]
 fn wave_search_and_columns() {
-    use crate::wave::{Sample, WaveData};
+    use crate::wave::{Row, WaveData};
     let root = fixture("wsearch");
     let mut app = App::new(Some(root.join(".blox/project.toml").display().to_string()));
     // a bus that is 0xcc on samples 100..103, 500..502 and 900; a state machine
     let mut w = WaveData { signals: vec![("rx_data".into(), 8), ("st".into(), 2)], note: "s".into(), ..Default::default() };
     for t in 0..2000u64 {
         let d = if (100..103).contains(&t) || (500..502).contains(&t) || t == 900 { 0xcc } else { (t % 7) as u128 };
-        w.samples.push(Sample { t, seg: 0, trig: t == 0, v: vec![d, (t / 50 % 3) as u128] });
+        w.push(Row { t, seg: 0, trig: t == 0, v: vec![d, (t / 50 % 3) as u128] });
     }
     w.enums.insert("st".into(), vec!["IDLE".into(), "RUN".into(), "DONE".into()]);
     app.open_wave(w);
@@ -343,7 +343,7 @@ fn wave_search_and_columns() {
     key(&mut app, KeyCode::Backspace);
     typ(&mut app, "204");
     key(&mut app, KeyCode::Enter);
-    assert!(app.msg.as_ref().unwrap().0.contains("not a value") || app.wave.as_ref().unwrap().search.as_ref().map(|s| s.value) == Some(0x204), "204 is hex in a hex bus: {:?}", app.msg);
+    assert!(app.msg.as_ref().unwrap().0.contains("not a value") || app.wave.as_ref().unwrap().search.as_ref().map(|s| s.value.clone()) == Some(crate::wave::Val::Bits(0x204)), "204 is hex in a hex bus: {:?}", app.msg);
     key(&mut app, KeyCode::Char('/'));
     typ(&mut app, ":x");
     assert_eq!(app.mode, crate::app::Mode::Normal);
@@ -373,7 +373,7 @@ fn y_copies_the_value_under_the_waveform_cursor() {
     let mut app = App::new(Some(root.join("src/top.vhd").display().to_string()));
     let mut w = crate::wave::WaveData { signals: vec![("cnt".into(), 8), ("pulse".into(), 1)], ..Default::default() };
     for t in 0..20u64 {
-        w.samples.push(crate::wave::Sample { t, seg: 0, trig: false, v: vec![(t * 16) as u128, (t % 2) as u128] });
+        w.push(crate::wave::Row { t, seg: 0, trig: false, v: vec![(t * 16) as u128, (t % 2) as u128] });
     }
     app.open_wave(w);
     app.wave.as_mut().unwrap().cursor = 3;
@@ -408,4 +408,100 @@ fn wave_opens_a_file_and_reads_the_types() {
     key(&mut app, KeyCode::Char('q'));
     cmd(&mut app, "wave nothere.vcd");
     assert!(app.wave.is_none() && app.msg.as_ref().is_some_and(|m| m.1), "{:?}", app.msg);
+}
+
+/// The same run of tests/data/blinky.vhd as GHDL and NVC wrote it.
+fn simulated(name: &str) -> crate::wave::WaveData {
+    crate::wave::read(&data(name).join(name)).unwrap()
+}
+
+#[test]
+fn a_simulation_has_its_times_states_records_and_undefined_values() {
+    use crate::wave::Val;
+    let text = |t: &str| Val::Text(t.into());
+    for file in ["blinky.ghw", "blinky.vcd"] {
+        let w = simulated(file);
+        let names: Vec<&str> = w.signals.iter().map(|s| s.0.as_str()).collect();
+        let dut = ["clk_i", "rst_i", "en_i", "q_o", "state_s", "cnt_s", "left_s", "pair_s.valid", "pair_s.level", "rows_s(0)", "rows_s(1)", "busy_s"];
+        for n in dut {
+            assert!(names.contains(&format!("blinky_tb/dut/{n}").as_str()), "{file}: {n} of {names:?}");
+        }
+        assert!(names.contains(&"blinky_tb/dut/echo_gen[1].bit_s"), "{file}: {names:?}");
+        let of = |n: &str| names.iter().position(|x| *x == format!("blinky_tb/dut/{n}")).unwrap();
+        // the moment of a time in ns
+        let at = |ns: u64| w.samples.iter().rposition(|s| s.t * w.fs.unwrap() <= ns * 1_000_000).unwrap();
+        let v = |n: &str, ns: u64| w.value(of(n), at(ns)).cloned().unwrap();
+        assert_eq!((v("cnt_s", 0), v("q_o", 0)), (text("UUUU"), text("UUUU")), "{file}");
+        assert_eq!((v("cnt_s", 5), v("rst_i", 21), v("rst_i", 22)), (Val::Bits(0), Val::Bits(1), Val::Bits(0)), "{file}");
+        assert_eq!((v("cnt_s", 74), v("cnt_s", 75)), (Val::Bits(2), Val::Bits(3)), "{file}");
+        assert_eq!((v("pair_s.level", 75), v("echo_gen[0].bit_s", 75)), (Val::Bits(3), Val::Bits(1)), "{file}");
+        assert_eq!((v("left_s", 0), v("rows_s(0)", 0), v("rows_s(1)", 0)), (Val::Int(-3), Val::Bits(0xa5), Val::Bits(0x5a)), "{file}");
+        assert_eq!((v("busy_s", 44), v("busy_s", 45)), (Val::Bits(0), Val::Bits(1)), "{file}");
+        assert_eq!(w.signals[of("busy_s")].1, 1);
+        assert_eq!(w.time(at(75)).unwrap(), "75 ns", "{file}");
+        // the port and what it is connected to are one net
+        let q = names.iter().position(|x| *x == "blinky_tb/q_s").unwrap();
+        assert_eq!(w.traces[q], w.traces[of("q_o")], "{file}");
+        let state = w.value(of("state_s"), at(75)).unwrap();
+        assert!(w.fmt(of("state_s"), state, 16).eq_ignore_ascii_case("run"), "{file}");
+    }
+}
+
+#[test]
+fn a_simulation_on_screen_has_the_design_s_names_and_its_times() {
+    let root = fixture("simwave");
+    let data = data("simwave");
+    for f in ["blinky.vhd", "blinky_tb.vhd"] {
+        std::fs::copy(data.join(f), root.join(f)).unwrap();
+    }
+    for file in ["blinky.ghw", "blinky.vcd"] {
+        let mut app = App::new(Some(root.join("blinky.vhd").display().to_string()));
+        cmd(&mut app, &format!("wave {}", data.join(file).display()));
+        assert!(app.wave.is_some(), "{:?}", app.msg);
+        let w = app.wave.as_mut().unwrap();
+        let i = w.data.signals.iter().position(|s| s.0.ends_with("state_s")).unwrap();
+        assert_eq!(w.label(i), "▸ state_s");
+        w.sel = i;
+        key(&mut app, KeyCode::Char('/'));
+        typ(&mut app, "run\n");
+        let w = app.wave.as_ref().unwrap();
+        assert_eq!(w.data.time(w.cursor).unwrap(), "45 ns", "{file}: {:?}", app.msg);
+        key(&mut app, KeyCode::Char('y'));
+        assert!(app.msg.as_ref().unwrap().0.to_ascii_uppercase().contains("STATE_S = RUN"), "{file}: {:?}", app.msg);
+        // measured in time, without a clock
+        typ(&mut app, "xn");
+        let w = app.wave.as_ref().unwrap();
+        assert_eq!(App::measure(w).unwrap(), "A→cursor +80 ns", "{file}");
+        let s = screen(&mut app, 120, 50);
+        assert!(s.contains("125 ns · change"), "{s}");
+        let up = s.to_ascii_uppercase();
+        assert!(up.contains("RUN") && up.contains("IDLE") && s.contains(" ns 0"), "{s}");
+        key(&mut app, KeyCode::Char('0'));
+        let s = screen(&mut app, 120, 50);
+        assert!(s.lines().any(|l| l.contains("▸ cnt_s    U ")), "{s}");
+    }
+}
+
+#[test]
+fn a_long_simulation_keeps_only_the_changes() {
+    let d = temp().join(format!("blox-long-{}", std::process::id()));
+    std::fs::create_dir_all(&d).unwrap();
+    let f = d.join("long.vcd");
+    let mut t = String::from("$timescale 1 ns $end\n$scope module tb $end\n$var wire 1 ! clk $end\n$scope module dut $end\n");
+    (0..400).for_each(|k| t += &format!("$var wire 32 s{k} r{k} [31:0] $end\n"));
+    t += "$upscope $end\n$upscope $end\n$enddefinitions $end\n#0\n";
+    (0..400).for_each(|k| t += &format!("b0 s{k}\n"));
+    (0..100_000u32).for_each(|k| t += &format!("#{}\n{}!\n", k * 5, k % 2));
+    std::fs::write(&f, t).unwrap();
+    let w = crate::wave::read(&f).unwrap();
+    assert_eq!((w.signals.len(), w.samples.len()), (401, 100_000));
+    assert_eq!(w.signals[1], ("tb/dut/r0".to_string(), 32));
+    assert_eq!(w.traces[1].iter().count(), 1);
+    // written and read again: the same
+    let g = d.join("again.vcd");
+    crate::wave::write_vcd(&w, &g).unwrap();
+    let back = crate::wave::read(&g).unwrap();
+    assert_eq!(back.signals[0], w.signals[0]);
+    assert_eq!(back.traces[0].iter().count(), w.traces[0].iter().count());
+    let _ = std::fs::remove_dir_all(&d);
 }

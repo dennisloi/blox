@@ -4,6 +4,7 @@ use super::theme::*;
 use super::{hint_bar, typed_part, Lb};
 use crate::app::waveview::{BitStyle, WaveView};
 use crate::app::App;
+use crate::wave::Val;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
@@ -66,7 +67,9 @@ pub(super) fn draw_wave(f: &mut Frame, app: &mut App, area: Rect) {
 fn draw_frame(f: &mut Frame, w: &WaveView, running: Option<&str>, keys: &str, area: Rect) -> Rect {
     let n = w.data.samples.len();
     let (t, seg) = w.data.samples.get(w.cursor).map_or((0, 0), |s| (s.t, s.seg));
+    let time = w.data.time(w.cursor);
     let pos = match (running, w.data.trigger_index()) {
+        (None, _) if time.is_some() => format!(" {} · change {} / {n} ", time.unwrap_or_default(), w.cursor + 1),
         (Some(st), _) => format!(" ● {} ", st.chars().take(70).collect::<String>()),
         (None, Some(trig)) => format!(" sample {} / {n} · {:+} from the trigger · t={t} · seg {seg} ", w.cursor, w.cursor as i64 - trig as i64),
         (None, None) => format!(" sample {} / {n} · t={t} ", w.cursor),
@@ -94,6 +97,9 @@ fn draw_empty(f: &mut Frame, w: &WaveView, running: bool, area: Rect) {
     f.render_widget(Paragraph::new(lines), area);
 }
 
+/// The shades of a bus with bits that are neither 0 nor 1.
+const UNDEFINED: [Color; 2] = [Color::Rgb(0x6e, 0x2a, 0x34), Color::Rgb(0x42, 0x1c, 0x24)];
+
 /// `name value ` before the traces (the same on every row).
 struct Columns {
     /// names: the shortest unique end of the path, or all of it (`p`)
@@ -111,7 +117,13 @@ impl Columns {
             // a state machine: its longest state name
             Some(l) => l.iter().map(|x| x.chars().count()).max().unwrap_or(1).min(34),
             None if *wd == 1 => 1,
-            None => w.data.fmt(i, if *wd >= 128 { u128::MAX } else { (1u128 << wd) - 1 }, w.radix_of(i)).len().min(34),
+            None => {
+                let all = Val::Bits(if *wd >= 128 { u128::MAX } else { (1u128 << wd) - 1 });
+                // (integers, reals and texts: as long as they are)
+                let texts = w.data.traces.get(i).filter(|t| !matches!(t.iter().next(), Some((_, Val::Bits(_))))).into_iter().flat_map(|t| t.iter().take(2000));
+                let longest = texts.filter(|(_, v)| !matches!(v, Val::Bits(_))).map(|(_, v)| w.data.fmt(i, v, w.radix_of(i)).chars().count()).max();
+                longest.unwrap_or_else(|| w.data.fmt(i, &all, w.radix_of(i)).len()).min(34)
+            }
         };
         // (+ the radix letter of a signal with its own: `3fh`)
         let own_radix = w.radixes.values().any(|r| *r != w.radix);
@@ -193,10 +205,10 @@ struct Traces<'a> {
 }
 
 /// Columns of a bus that show one value (None: several in one column).
-struct Run {
+struct Run<'a> {
     from: usize,
     to: usize,
-    value: Option<u128>,
+    value: Option<&'a Val>,
     /// the shade: neighbours differ
     odd: bool,
 }
@@ -220,28 +232,28 @@ impl<'a> Traces<'a> {
     }
 
     /// The value of signal `i` at sample `k`.
-    fn value(&self, i: usize, k: usize) -> Option<u128> {
-        self.w.data.samples.get(k).and_then(|s| s.v.get(i).copied())
+    fn value(&self, i: usize, k: usize) -> Option<&'a Val> {
+        self.w.data.value(i, k)
     }
 
     /// How often signal `i` changes at these samples.
     fn changes(&self, i: usize, at: std::ops::Range<usize>) -> usize {
-        at.filter(|&k| self.value(i, k) != self.value(i, k - 1)).count()
+        self.w.data.traces.get(i).map_or(0, |t| t.changes(at))
     }
 
     /// Several values in column `c`.
     fn mixed(&self, i: usize, c: usize) -> bool {
         let (a, b) = self.samples(c);
-        (a..b.min(self.n)).any(|k| self.value(i, k) != self.value(i, a))
+        self.changes(i, a + 1..b.min(self.n)) > 0
     }
 
     /// The value just before the first column.
-    fn before(&self, i: usize) -> Option<u128> {
+    fn before(&self, i: usize) -> Option<&'a Val> {
         self.w.off.checked_sub(1).and_then(|k| self.value(i, k))
     }
 
     /// The value at the end of column `c`.
-    fn after(&self, i: usize, c: usize) -> Option<u128> {
+    fn after(&self, i: usize, c: usize) -> Option<&'a Val> {
         self.value(i, self.samples(c).1.min(self.n).saturating_sub(1))
     }
 
@@ -252,10 +264,31 @@ impl<'a> Traces<'a> {
         lb
     }
 
-    /// Sample numbers, the trigger.
+    /// Of a simulation: the largest unit all the times are whole in, (how
+    /// many of theirs it is, its name).
+    fn unit(&self) -> Option<(u64, &'static str)> {
+        let d = &self.w.data;
+        let fs = d.fs?;
+        let shown = d.samples.iter().skip(self.w.off).take(self.w.span());
+        let units = [(1_000_000_000_000, "ms"), (1_000_000_000, "µs"), (1_000_000, "ns"), (1_000, "ps")];
+        units.into_iter().map(|(u, n)| (u / fs, n)).find(|(u, _)| *u > 0 && shown.clone().all(|s| s.t % u == 0) && shown.clone().any(|s| s.t > 0)).or(Some((1, if fs == 1 { "fs" } else { "" })))
+    }
+
+    /// Sample numbers or times, the trigger.
     fn ruler(&self) -> Line<'static> {
         let trig = self.w.data.trigger_index();
-        let mut lb = self.indent();
+        let unit = self.unit();
+        let mut lb = match unit {
+            Some((_, name)) => {
+                let mut lb = Lb::new();
+                lb.push(format!("{name:>w$} ", w = self.cols.traces() - 1), Style::new().fg(COMMENT));
+                lb
+            }
+            None => self.indent(),
+        };
+        // (as far apart as the longest of them needs)
+        let longest = unit.and_then(|(u, _)| Some((self.w.data.samples.get((self.w.off + self.w.span()).min(self.n) - 1)?.t / u).to_string().len()));
+        let every = longest.map_or(10, |l| (l + 2).div_ceil(10) * 10);
         let mut c = 0;
         while c < self.used {
             let (a, b) = self.samples(c);
@@ -264,8 +297,11 @@ impl<'a> Traces<'a> {
             if first && trig.is_some_and(|t| (a..b).contains(&t)) {
                 lb.push("▼", bold(RED));
                 c += 1;
-            } else if c % 10 == 0 {
-                let label = format!("{a}");
+            } else if c % every == 0 {
+                let label = match unit {
+                    Some((u, _)) => format!("{}", self.w.data.samples[a].t / u),
+                    None => format!("{a}"),
+                };
                 let l = label.len().min(self.w.cols - c);
                 lb.push(label[..l].to_string(), Style::new().fg(COMMENT));
                 c += l;
@@ -341,10 +377,10 @@ impl<'a> Traces<'a> {
         let is_bit = w.bit_of.get(i).copied().flatten().is_some();
         let st = if i == w.sel { bold(YELLOW) } else { Style::new().fg(if is_bit { COMMENT } else { FG_DARK }) };
         let (wide, radix) = (w.data.signals[i].1 > 1, w.radix_of(i));
-        let value = w.data.fmt(i, self.value(i, w.cursor).unwrap_or(0), if wide { radix } else { 2 });
+        let value = self.value(i, w.cursor).map(|v| w.data.fmt(i, v, if wide { radix } else { 2 })).unwrap_or_default();
         // the radix, when the signal has its own
         let tag = match radix {
-            _ if !wide || radix == w.radix => "",
+            _ if !wide || radix == w.radix || matches!(self.value(i, w.cursor), Some(Val::Int(_))) => "",
             2 => "b",
             10 => "d",
             _ => "h",
@@ -379,23 +415,34 @@ impl<'a> Traces<'a> {
         let mut bot = self.indent();
         let mut prev = self.before(i);
         for c in 0..self.used {
-            let x = self.value(i, self.samples(c).0).unwrap_or(0);
+            let bit = |v: Option<&Val>| v.and_then(Val::bits);
+            let x = bit(self.value(i, self.samples(c).0));
             let mixed = self.mixed(i, c);
+            // neither 0 nor 1: not driven yet or by two (red), by none
+            let other = match self.value(i, self.samples(c).0) {
+                Some(Val::Text(t)) if !mixed => Some(if **t == *"Z" { YELLOW } else { RED }),
+                _ => None,
+            };
             let green = |by: f32| Style::new().fg(if by > 0.0 { dim(GREEN, by) } else { GREEN }).bg(self.background(i, c));
-            if two {
-                let (t, u) = match (prev, x) {
+            if let Some(color) = other {
+                let st = Style::new().fg(dim(color, 0.3)).bg(self.background(i, c));
+                top.push(if two { "▁" } else { "▬" }, st);
+                bot.push("▔", st);
+            } else if two {
+                let (t, u) = match (bit(prev), x) {
                     _ if mixed => ("▒", "▒"),
-                    (Some(0), 1) => ("┌", "┘"),
-                    (Some(1), 0) => ("┐", "└"),
-                    (_, 1) => ("─", " "),
-                    _ => (" ", "─"),
+                    (Some(0), Some(1)) => ("┌", "┘"),
+                    (Some(1), Some(0)) => ("┐", "└"),
+                    (_, Some(1)) => ("─", " "),
+                    (_, Some(_)) => (" ", "─"),
+                    _ => (" ", " "),
                 };
                 let st = green(if mixed { 0.5 } else { 0.0 });
                 top.push(t, st);
                 bot.push(u, st);
             } else if mixed {
                 top.push("▒", green(0.6));
-            } else if x == 1 {
+            } else if x == Some(1) {
                 top.push("█", green(0.0));
             } else {
                 top.push("▁", green(0.45));
@@ -409,7 +456,7 @@ impl<'a> Traces<'a> {
         lines
     }
 
-    fn runs(&self, i: usize) -> Vec<Run> {
+    fn runs(&self, i: usize) -> Vec<Run<'a>> {
         let mut out = Vec::new();
         // the changes before the left edge
         let mut parity = self.changes(i, 1..self.w.off.clamp(1, self.n.max(1)));
@@ -429,7 +476,7 @@ impl<'a> Traces<'a> {
                 while end < self.used && !self.mixed(i, end) && self.value(i, self.samples(end).0) == x {
                     end += 1;
                 }
-                out.push(Run { from: c, to: end, value: Some(x.unwrap_or(0)), odd: parity % 2 == 1 });
+                out.push(Run { from: c, to: end, value: x, odd: parity % 2 == 1 });
                 last = x;
             }
             c = end;
@@ -451,11 +498,16 @@ impl<'a> Traces<'a> {
         let mut lb = self.name(i);
         for r in self.runs(i) {
             let Some(x) = r.value else {
-                lb.push("▒", Style::new().fg(dim(CYAN, 0.4)).bg(self.background(i, r.from)));
+                let mixed = self.mixed(i, r.from);
+                for c in r.from..r.to {
+                    lb.push(if mixed { "▒" } else { " " }, Style::new().fg(dim(CYAN, 0.4)).bg(self.background(i, c)));
+                }
                 continue;
             };
             let current = (r.from..r.to).contains(&self.cursor_col) && self.value(i, self.w.cursor) == Some(x);
-            let shade = shades[usize::from(r.odd)];
+            // (bits that are not 0 or 1)
+            let undefined = matches!(x, Val::Text(t) if self.w.data.signals[i].1 > 1 && x.logic(0).is_some() && !t.is_empty());
+            let shade = if undefined { UNDEFINED[usize::from(r.odd)] } else { shades[usize::from(r.odd)] };
             let st = match current {
                 true => bold(Color::Rgb(0xff, 0xff, 0xff)).bg(bright),
                 false => Style::new().fg(FG).bg(if i == self.w.sel { lighten(shade, 10) } else { shade }),

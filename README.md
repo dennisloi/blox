@@ -59,7 +59,8 @@ them.
 |---|---|
 | **Project** | files and instance tree, go to declaration and references, search and rename, git |
 | **Build** | the project's own build and test commands in the background, their messages linked to the source; testbenches written for an entity |
-| **Waveform** | a VCD file in the terminal: buses, states by name, markers that measure |
+| **Simulation** | one key finds the testbench of an entity, compiles what it needs with GHDL or NVC, runs it and opens the waveform; VUnit too |
+| **Waveform** | VCD, GHW and FST in the terminal: buses, records, states by name, markers that measure |
 | **Board** | programming over JTAG with openFPGALoader, a board's own tool |
 
 ## Build and run

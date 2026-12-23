@@ -149,6 +149,7 @@ Everything here is also in blox: `␣?` (`:keys`) lists it, searchable, and Ente
 | `␣BP` | build, then program if it succeeded |
 | `␣Bt` | tests |
 | `␣BT` | testbench of this entity: made, or opened if there is one |
+| `␣Bs` | simulate the entity here: its testbench is run, the waveform opened |
 | `␣Bp` | program the board (SRAM) |
 | `␣Bf` | program the SPI flash |
 | `␣Bd` | detect the JTAG chain |
@@ -366,6 +367,7 @@ Everything here is also in blox: `␣?` (`:keys`) lists it, searchable, and Ente
 | `:build [program]` | the project's build command · then program |
 | `:test` | the project's test command |
 | `:testbench` | a testbench of the entity here, in sim/ (made, or opened if there is one) |
+| `:simulate [testbench] [time]` | GHDL or NVC runs the testbench of the entity here (until `10 us` at the latest), then its waveform |
 | `:program [flash\|detect]` | openFPGALoader through the JTAG interface in use |
 | `:board [setup\|action]` | board setup (.blox/board.toml) · the serial interface's addon |
 | `:tasks / task <name>` | everything that can run · a command of the project (.blox/project.toml, [tasks]) |

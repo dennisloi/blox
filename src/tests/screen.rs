@@ -38,7 +38,7 @@ fn screens_render() {
     // a waveform
     let mut w = crate::wave::WaveData { signals: vec![("cnt".into(), 8), ("pulse".into(), 1)], ..Default::default() };
     for t in 0..300u64 {
-        w.samples.push(crate::wave::Sample { t, seg: 0, trig: t == 100, v: vec![(t / 7) as u128 & 0xff, (t % 5 == 0) as u128] });
+        w.push(crate::wave::Row { t, seg: 0, trig: t == 100, v: vec![(t / 7) as u128 & 0xff, (t % 5 == 0) as u128] });
     }
     let w2 = w.clone();
     app.open_wave(w);
@@ -532,7 +532,7 @@ fn key_hints_never_overflow_at_any_window_size() {
     let mut app = App::new(Some(root.join("src/top.vhd").display().to_string()));
     let mut w = crate::wave::WaveData { signals: vec![("cnt".into(), 8), ("pulse".into(), 1)], ..Default::default() };
     for t in 0..300u64 {
-        w.samples.push(crate::wave::Sample { t, seg: 0, trig: t == 100, v: vec![(t / 7) as u128 & 0xff, (t % 5 == 0) as u128] });
+        w.push(crate::wave::Row { t, seg: 0, trig: t == 100, v: vec![(t / 7) as u128 & 0xff, (t % 5 == 0) as u128] });
     }
     for (cols, rows) in [(214u16, 56u16), (180, 50), (160, 40), (120, 30), (90, 30)] {
         // the waveform's own line, in its bottom border

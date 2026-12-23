@@ -1,6 +1,21 @@
 # The waveform
 
-A VCD file, of a simulation or a logic analyzer, one sample per change.
+What a simulation did ([`:simulate`](building.md#simulating) opens it), or a
+capture of a logic analyzer.
+
+| file | |
+|---|---|
+| `.vcd` | of any simulator or analyzer; NVC's with its records and states |
+| `.ghw` | GHDL's own: every VHDL type as it is |
+| `.fst` | with GTKWave's `fst2vcd` on the `PATH` |
+
+A simulation has the whole design in it, with the time of each change: the
+ruler shows times (`125 ns`), and the title the time under the cursor and
+which change it is. The steps are the moments when something changed, not a
+clock. The signals of a capture are at the samples of its clock.
+
+`U`, `X`, `Z`, `-` are shown as they are, in red or yellow: a bus with only
+some of its bits undefined is written in binary.
 
 **Waveform** (`:wave file.vcd`; `␣Bw` or `:wave` alone: the one closed last,
 as it was; bits written one per variable are put back into buses): `h`/`l` move the cursor, `H`/`L` a
@@ -40,4 +55,4 @@ it is. An existing file is kept: `:wave save! <path>` replaces it.
 
 A signal that is an enumeration in the VHDL shows its literals, and an
 integer its value in decimal, when the names in the file are those of the
-design (its top first).
+design (its top, or its testbench, first).

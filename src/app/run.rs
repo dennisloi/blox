@@ -759,6 +759,7 @@ impl App {
             } else {
                 self.error(format!("{msg} · ␣xx problems · :log"));
             }
+            self.simulated(id);
             crate::addon::task_ended(self, id, ok);
         }
         self.merge_diags();
@@ -767,7 +768,7 @@ impl App {
     /// Messages of the latest build and test runs.
     fn task_messages(&self) -> Vec<&crate::tasks::Message> {
         let mut out = Vec::new();
-        for kind in [Kind::Build, Kind::Test] {
+        for kind in [Kind::Build, Kind::Test, Kind::Simulation] {
             if let Some(t) = self.tasks.latest(kind) {
                 // a chained build: messages of every step of the chain
                 out.extend(t.messages.iter());

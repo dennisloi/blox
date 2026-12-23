@@ -57,6 +57,7 @@ struct Config {
     idcode: String,
     vunit: bool,
     tasks: BTreeMap<String, String>,
+    simulation: crate::sim::Config,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -88,6 +89,8 @@ pub struct Project {
     pub testbenches: Vec<PathBuf>,
     /// the testbenches run under VUnit
     pub vunit: bool,
+    /// how the testbenches are run by `:simulate`
+    pub simulation: crate::sim::Config,
     /// what an addon knows of it besides
     #[allow(dead_code)]
     pub addon: crate::addon::Project,
@@ -219,6 +222,7 @@ impl Project {
         self.bitstream = c.bitstream.map(|b| normalize(&self.root.join(b)));
         self.vunit = c.vunit;
         self.tasks = c.tasks.into_iter().collect();
+        self.simulation = c.simulation;
     }
 
     fn read_vhdl_ls(&mut self) {
@@ -343,6 +347,7 @@ pub fn template(p: &Project, top: Option<&str>) -> String {
     o.push_str("# device = \"LFE5U-25F\"\n# package = \"CABGA256\"\n");
     o.push_str("# what :program loads, once the build has written it\n# bitstream = \"build/top.bit\"\n\n");
     o.push_str("# shell commands, run in this folder: build (␣Bb), test (␣Bt), clean (␣Bc),\n# and any other name (:task <name>)\n[tasks]\n# build = \"make\"\n# test = \"make test\"\n# clean = \"make clean\"\n");
+    o.push_str("\n# :simulate (␣Bs): GHDL or NVC runs the testbench of the entity here\n# [simulation]\n# simulator = \"ghdl\"\n# stop = \"1 ms\"\n");
     o
 }
 

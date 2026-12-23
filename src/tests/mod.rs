@@ -30,6 +30,7 @@ mod resets;
 mod safety;
 mod screen;
 mod signatures;
+mod simulate;
 mod statements;
 mod states;
 mod subprograms;
@@ -187,6 +188,22 @@ pub(crate) fn tmpdir(tag: &str) -> std::path::PathBuf {
     let d = temp().join(format!("blox-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+/// The made-up designs and waveforms of tests/data/, in a folder of their
+/// own (built in: blox with addons is another package, elsewhere).
+pub(crate) fn data(tag: &str) -> std::path::PathBuf {
+    let d = tmpdir(&format!("data-{tag}"));
+    let files: [(&str, &[u8]); 4] = [
+        ("blinky.vhd", include_bytes!("data/blinky.vhd")),
+        ("blinky_tb.vhd", include_bytes!("data/blinky_tb.vhd")),
+        ("blinky.ghw", include_bytes!("data/blinky.ghw")),
+        ("blinky.vcd", include_bytes!("data/blinky.vcd")),
+    ];
+    for (name, bytes) in files {
+        std::fs::write(d.join(name), bytes).unwrap();
+    }
     d
 }
 

@@ -245,6 +245,7 @@ impl App {
             "clocks" | "cdc" => self.show_clocks(),
             "states" | "fsm" => self.show_states(),
             "testbench" | "tb" => self.testbench(),
+            "simulate" | "sim" => self.simulate(arg),
             "program" => self.program(arg),
             "wave" | "vcd" => self.wave_command(arg),
             "task" => match arg {
